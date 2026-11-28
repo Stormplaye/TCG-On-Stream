@@ -16,14 +16,14 @@ function renderPack(evt) {
   cardsEl.innerHTML = '';
   evt.cards.forEach((card, i) => {
     const el = document.createElement('div');
-    el.className = `card ${RARITY_CLASS[card.rarity] ?? 'common'}${isFoilCard(card) ? ' foil' : ''}`;
+    el.className = `card ${RARITY_CLASS[card.rarity] ?? 'common'}${isFoilCard(card) ? ' foil' : ''}${isGhostCard(card) ? ' ghost' : ''}`;
     el.style.animationDelay = `${i * 0.12}s`;
     const art = safeImageSrc(card.image);
     const artHtml = art
       ? `<img class="card-art" src="${art}" alt="${escapeHtml(card.name ?? '')}" />`
       : `<div class="card-art card-art-empty" aria-hidden="true"></div>`;
     el.innerHTML = `
-      <div class="card-rarity">${escapeHtml(card.rarity ?? '')}${isFoilCard(card) ? ' · FOIL' : ''}</div>
+      <div class="card-rarity">${escapeHtml(card.rarity ?? '')}${isFoilCard(card) ? ' · FOIL' : ''}${isGhostCard(card) ? ' · GHOST' : ''}</div>
       ${artHtml}
       <div class="card-name">${escapeHtml(card.name ?? '')}</div>
       <div class="card-type">${escapeHtml(card.type ?? '')}</div>
@@ -49,7 +49,11 @@ function cardAppleSlices(card) {
 }
 
 function isFoilCard(card) {
-  return card?.variant === 'foil' || card?.foil === true;
+  return card?.foil === true || card?.variant === 'foil' || card?.variant?.includes?.('foil') || card?.variants?.includes?.('foil');
+}
+
+function isGhostCard(card) {
+  return card?.ghost === true || card?.variant === 'ghost' || card?.variant?.includes?.('ghost') || card?.variants?.includes?.('ghost');
 }
 
 // Only allow safe image sources: site-local "/...", http(s), or data:image/*.

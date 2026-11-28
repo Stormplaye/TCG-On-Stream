@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { paths } from './config.js';
 import { appleSlicesForCard } from './cards/value.js';
-import { cardKey, isFoil } from './cards/variants.js';
+import { cardKey, isFoil, isGhost, variantKey, variantsOf } from './cards/variants.js';
 
 function load() {
   if (!existsSync(paths.inventoryFile)) return { users: {} };
@@ -114,8 +114,10 @@ function recompute(user) {
         baseCardId: card.baseCardId ?? card.id ?? null,
         name: card.name ?? null,
         rarity: card.rarity ?? 'common',
-        variant: isFoil(card) ? 'foil' : card.variant ?? 'normal',
+        variant: variantKey(card),
+        variants: variantsOf(card),
         foil: isFoil(card),
+        ghost: isGhost(card),
         appleSlices: value,
         baseAppleSlices: card.baseAppleSlices ?? null,
         count: 0,
@@ -127,8 +129,10 @@ function recompute(user) {
 
     summary.name = card.name ?? summary.name;
     summary.rarity = card.rarity ?? summary.rarity;
-    summary.variant = isFoil(card) ? 'foil' : card.variant ?? 'normal';
+    summary.variant = variantKey(card);
+    summary.variants = variantsOf(card);
     summary.foil = isFoil(card);
+    summary.ghost = isGhost(card);
     summary.appleSlices = value;
     summary.baseAppleSlices = card.baseAppleSlices ?? summary.baseAppleSlices ?? null;
     summary.count += 1;

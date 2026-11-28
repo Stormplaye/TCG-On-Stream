@@ -67,6 +67,19 @@ Foil is a **variant**, not a separate base card. `src/cards/variants.js` + `src/
 - **Inventory:** variants tracked separately. `cardKey()` => `id` vs `id:foil`. `cardCounts`, `cardsById`, `uniqueCards`, totals use that key; `owned` keeps full snapshots.
 - Raw pool cards can include `"variant": "foil", "foil": true`, but generated foils are created automatically.
 
+### Variant cards — Ghost
+
+Ghost is a **separate stackable variant**, not a separate base card. `src/cards/variants.js` + `src/cards/pack.js`:
+
+- **No ghost guaranteed.** Default ghost is applied after foil; `P(ghost in pack) < 1`.
+- **Slightly rarer than getting two foils in a pack.** `P(ghost in pack) = P(exactly two foils in pack) * GHOST_RARITY_FACTOR`, default `GHOST_RARITY_FACTOR = 0.8`. Since it's `< 1`, ghost is slightly rarer than exactly-two-foils. No ghost guaranteed. One ghost slot max per pack. (`applyGhost(..., rarityFactor)` / `opts.ghostRarityFactor`.)
+- **Value:** ghost **multiplies card value by 2x**. `appleSlicesForCard()` returns `baseAppleSlices * (foil ? 1.5 : 1) * (ghost ? 2 : 1)`. **Multipliers stack.**
+- **Foil ghost is possible.** Ghost slot choice happens after foil; a foil card can become ghost. Representation keeps both booleans and array.
+- **Flair:** `variant: "ghost"`, `ghost: true`, `baseCardId`, same id/name/rarity/image. **Colors inverted across entire card** via `.card.ghost { filter: invert(100%); }` in `overlay/overlay.css`. Includes art, borders, text, rarity, foil overlay.
+- **Stackable representation:** `variants: ["foil","ghost"]`, `variant: "foil+ghost"`, `foil: true`, `ghost: true`. `variantKey()` returns `normal`, `foil`, `ghost`, `foil+ghost`.
+- **Inventory key:** `cardKey()` => `id`, `id:foil`, `id:ghost`, `id:foil+ghost`. `cardsById` includes `variants`, `foil`, `ghost`, `appleSlices`. Raw pool `"variant": "ghost"` / `"ghost": true` supported.
+- **Value examples:** normal `common`=2; foil=3; ghost=4; **foil+ghost=6**. `legendary`=32; foil=48; ghost=64; foil+ghost=96.
+
 ## How it works
 
 1. **Reward** — `ensureReward()` creates a custom reward `REWARD_TITLE` costing
