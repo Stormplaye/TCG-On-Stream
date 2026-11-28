@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { paths } from '../config.js';
-import { appleSlicesForCard } from './value.js';
+import { appleSlicesForCard, appleSlicesBaseForCard } from './value.js';
 
 // Load the card pool from data/cards.json.
 export function loadCardPool() {
@@ -12,7 +12,8 @@ export function loadCardPool() {
   for (const c of cards) {
     if (!c.id || !c.name) throw new Error(`Card missing id/name: ${JSON.stringify(c)}`);
     if (!c.rarity) c.rarity = 'common';
-    c.appleSlices = appleSlicesForCard(c); // canonical value in apple slices
+    c.baseAppleSlices = appleSlicesBaseForCard(c); // pre-foil value; foil = 1.5x final
+    c.appleSlices = appleSlicesForCard(c); // canonical final value in apple slices
   }
   return cards;
 }

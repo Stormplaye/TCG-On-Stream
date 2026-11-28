@@ -56,6 +56,17 @@ It does NOT call Twitch; it verifies pack RNG + inventory and prints emitted eve
 Pack size = `PACK_SIZE` (5). `GUARANTEE_PREMIUM=true` upgrades last slot if no premium.
 Randomness is **server-side** `crypto.randomInt`; no duplicates within a pack when pool allows.
 
+### Variant cards — Foil
+
+Foil is a **variant**, not a separate base card. `src/cards/variants.js` + `src/cards/pack.js`:
+
+- **At least one foil in every pack.** `buildPack(..., { foilGuaranteed: true })` is default. Applied after rarity draws/premium; rarity still works. (If `PACK_SIZE=0`, no pack.)
+- **Additional foil cards beyond the first are incrementally more rare.** Let `k` = foil count. `k>=1`. `extra=k-1`. Weight for `extra=0` is `1`; `extra=n` is `FOIL_EXTRA_BASE_WEIGHT * FOIL_EXTRA_RARITY_FALLOFF^(n-1)` (`0.25`, `0.5` defaults in `src/cards/pack.js`). `k` capped at pack size. Which slots become foil is shuffled.
+- **Value:** foil **multiplies card value by 1.5x**. `appleSlicesForCard()` returns `baseAppleSlices * 1.5`. `appleSlices` on emitted/stored card is final; `baseAppleSlices` preserves pre-foil. A normal `common` = 2 → foil `common` = **3**; `legendary` = 32 → foil `legendary` = **48**.
+- **Flair:** `variant: "foil"`, `foil: true`, `baseCardId`, same `id`, same image/rarity/name. Overlay adds `.card.foil`; `::after { inset: 0; }` full-face shiny colorful animated overlay (`overlay/overlay.css`).
+- **Inventory:** variants tracked separately. `cardKey()` => `id` vs `id:foil`. `cardCounts`, `cardsById`, `uniqueCards`, totals use that key; `owned` keeps full snapshots.
+- Raw pool cards can include `"variant": "foil", "foil": true`, but generated foils are created automatically.
+
 ## How it works
 
 1. **Reward** — `ensureReward()` creates a custom reward `REWARD_TITLE` costing

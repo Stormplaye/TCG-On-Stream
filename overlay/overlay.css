@@ -110,6 +110,41 @@ html, body {
 .card.epic { border-color: #bc8cff; }
 .card.legendary { border-color: #f2cc60; box-shadow: 0 0 18px rgba(242, 204, 96, 0.6); }
 
+/* FOIL variant: full-face shiny, colorful overlay. inset:0 covers entire card. */
+.card.foil {
+  position: relative;
+  border-color: #f0f4ff;
+  box-shadow: 0 0 20px rgba(180, 220, 255, 0.55), 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+.card.foil::after {
+  content: "";
+  position: absolute;
+  inset: 0; /* full face, including border area inside radius */
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 5;
+  background: linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0.20) 0%,
+    rgba(255, 90, 180, 0.22) 16%,
+    rgba(90, 220, 255, 0.22) 34%,
+    rgba(255, 240, 120, 0.24) 50%,
+    rgba(170, 120, 255, 0.22) 68%,
+    rgba(120, 255, 200, 0.20) 84%,
+    rgba(255, 255, 255, 0.20) 100%
+  );
+  background-size: 300% 300%;
+  animation: foilShimmer 4s linear infinite;
+  mix-blend-mode: screen; /* shiny; doesn't hide card text underneath */
+}
+
+@keyframes foilShimmer {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
 @keyframes pop {
   from { transform: scale(0.6) translateY(20px); opacity: 0; }
   to { transform: scale(1) translateY(0); opacity: 1; }

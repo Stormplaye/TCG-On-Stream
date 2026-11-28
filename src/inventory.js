@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { paths } from './config.js';
 import { appleSlicesForCard } from './cards/value.js';
+import { cardKey, isFoil } from './cards/variants.js';
 
 function load() {
   if (!existsSync(paths.inventoryFile)) return { users: {} };
@@ -19,6 +20,7 @@ function save(data) {
 
 // Grant cards to a viewer, keyed by Twitch user id. Returns updated user record.
 // Every opened copy is kept in `owned`. Apple-slice totals include duplicates.
+// Variants (e.g. foil) are tracked separately from base cards via cardKey().
 export function grantCards(userId, userLogin, cards) {
   const data = load();
   const user = normalizeUser(data.users[userId], userId, userLogin);
@@ -100,17 +102,22 @@ function recompute(user) {
     const value = appleSlicesForCard(card);
     totalAppleSlices += value;
 
-    const id = String(card.id ?? card.name ?? 'unknown');
-    cardCounts[id] = (cardCounts[id] ?? 0) + 1;
+    const key = cardKey(card);
+    cardCounts[key] = (cardCounts[key] ?? 0) + 1;
 
     const acquiredAt = card.acquiredAt ?? null;
     const summary =
-      cardsById[id] ??
+      cardsById[key] ??
       {
-        id,
+        key,
+        id: card.id ?? null,
+        baseCardId: card.baseCardId ?? card.id ?? null,
         name: card.name ?? null,
         rarity: card.rarity ?? 'common',
+        variant: isFoil(card) ? 'foil' : card.variant ?? 'normal',
+        foil: isFoil(card),
         appleSlices: value,
+        baseAppleSlices: card.baseAppleSlices ?? null,
         count: 0,
         totalAppleSlices: 0,
         firstOpenedAt: acquiredAt,
@@ -120,13 +127,16 @@ function recompute(user) {
 
     summary.name = card.name ?? summary.name;
     summary.rarity = card.rarity ?? summary.rarity;
+    summary.variant = isFoil(card) ? 'foil' : card.variant ?? 'normal';
+    summary.foil = isFoil(card);
     summary.appleSlices = value;
+    summary.baseAppleSlices = card.baseAppleSlices ?? summary.baseAppleSlices ?? null;
     summary.count += 1;
     summary.totalAppleSlices += value;
     summary.firstOpenedAt = summary.firstOpenedAt ?? acquiredAt;
     summary.lastOpenedAt = acquiredAt ?? summary.lastOpenedAt;
     summary.card = { ...card };
-    cardsById[id] = summary;
+    cardsById[key] = summary;
 
     if (!mostValuableCard || value > appleSlicesForCard(mostValuableCard)) {
       mostValuableCard = { ...card, appleSlices: value };
