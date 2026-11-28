@@ -49,7 +49,7 @@ It does NOT call Twitch; it verifies pack RNG + inventory and prints emitted eve
 ]
 ```
 
-`rarity` drives weighting. Defaults (in `src/cards/pack.js`):
+`image` is optional. Use `""` (no art), a site-local path like `/art/c001.png` placed in `overlay/art/`, an `http(s)://` URL, or a `data:image/...` URI. Supported types include PNG, JPEG, GIF, WebP, AVIF, SVG. `rarity` drives weighting. Defaults (in `src/cards/pack.js`):
 `common 70, uncommon 20, rare 8, epic 1.5, legendary 0.5`.
 Pack size = `PACK_SIZE` (5). `GUARANTEE_PREMIUM=true` upgrades last slot if no premium.
 Randomness is **server-side** `crypto.randomInt`; no duplicates within a pack when pool allows.

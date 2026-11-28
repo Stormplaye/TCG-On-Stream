@@ -1,19 +1,19 @@
 [
-  { "id": "c001", "name": "Static Spark", "rarity": "common", "set": "Genesis", "type": "Spell", "image": "" },
-  { "id": "c002", "name": "Rusty Gear", "rarity": "common", "set": "Genesis", "type": "Artifact", "image": "" },
-  { "id": "c003", "name": "Field Mouse", "rarity": "common", "set": "Genesis", "type": "Creature", "image": "" },
-  { "id": "c004", "name": "Tide Puddle", "rarity": "common", "set": "Genesis", "type": "Land", "image": "" },
-  { "id": "c005", "name": "Copper Scout", "rarity": "common", "set": "Genesis", "type": "Creature", "image": "" },
-  { "id": "c006", "name": "Gentle Breeze", "rarity": "common", "set": "Genesis", "type": "Spell", "image": "" },
+  { "id": "c001", "name": "Static Spark", "rarity": "common", "set": "Genesis", "type": "Spell", "image": "/art/allart.gif" },
+  { "id": "c002", "name": "Rusty Gear", "rarity": "common", "set": "Genesis", "type": "Artifact", "image": "/art/allart.gif" },
+  { "id": "c003", "name": "Field Mouse", "rarity": "common", "set": "Genesis", "type": "Creature", "image": "/art/allart.gif" },
+  { "id": "c004", "name": "Tide Puddle", "rarity": "common", "set": "Genesis", "type": "Land", "image": "/art/allart.gif" },
+  { "id": "c005", "name": "Copper Scout", "rarity": "common", "set": "Genesis", "type": "Creature", "image": "/art/allart.gif" },
+  { "id": "c006", "name": "Gentle Breeze", "rarity": "common", "set": "Genesis", "type": "Spell", "image": "/art/allart.gif" },
 
-  { "id": "u001", "name": "Silver Runner", "rarity": "uncommon", "set": "Genesis", "type": "Creature", "image": "" },
-  { "id": "u002", "name": "Ember Bolt", "rarity": "uncommon", "set": "Genesis", "type": "Spell", "image": "" },
-  { "id": "u003", "name": "Moss Warden", "rarity": "uncommon", "set": "Genesis", "type": "Creature", "image": "" },
+  { "id": "u001", "name": "Silver Runner", "rarity": "uncommon", "set": "Genesis", "type": "Creature", "image": "/art/allart.gif" },
+  { "id": "u002", "name": "Ember Bolt", "rarity": "uncommon", "set": "Genesis", "type": "Spell", "image": "/art/allart.gif" },
+  { "id": "u003", "name": "Moss Warden", "rarity": "uncommon", "set": "Genesis", "type": "Creature", "image": "/art/allart.gif" },
 
-  { "id": "r001", "name": "Crystal Sentinel", "rarity": "rare", "set": "Genesis", "type": "Creature", "image": "" },
-  { "id": "r002", "name": "Storm Recall", "rarity": "rare", "set": "Genesis", "type": "Spell", "image": "" },
+  { "id": "r001", "name": "Crystal Sentinel", "rarity": "rare", "set": "Genesis", "type": "Creature", "image": "/art/allart.gif" },
+  { "id": "r002", "name": "Storm Recall", "rarity": "rare", "set": "Genesis", "type": "Spell", "image": "/art/allart.gif" },
 
-  { "id": "e001", "name": "Ancient Forge", "rarity": "epic", "set": "Genesis", "type": "Artifact", "image": "" },
+  { "id": "e001", "name": "Ancient Forge", "rarity": "epic", "set": "Genesis", "type": "Artifact", "image": "/art/allart.gif" },
 
-  { "id": "l001", "name": "Sovereign of Dawn", "rarity": "legendary", "set": "Genesis", "type": "Creature", "image": "" }
+  { "id": "l001", "name": "Sovereign of Dawn", "rarity": "legendary", "set": "Genesis", "type": "Creature", "image": "/art/allart.gif" }
 ]

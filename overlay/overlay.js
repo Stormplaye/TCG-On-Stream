@@ -18,8 +18,13 @@ function renderPack(evt) {
     const el = document.createElement('div');
     el.className = `card ${RARITY_CLASS[card.rarity] ?? 'common'}`;
     el.style.animationDelay = `${i * 0.12}s`;
+    const art = safeImageSrc(card.image);
+    const artHtml = art
+      ? `<img class="card-art" src="${art}" alt="${escapeHtml(card.name ?? '')}" />`
+      : `<div class="card-art card-art-empty" aria-hidden="true"></div>`;
     el.innerHTML = `
-      <div class="card-rarity">${card.rarity ?? ''}</div>
+      <div class="card-rarity">${escapeHtml(card.rarity ?? '')}</div>
+      ${artHtml}
       <div class="card-name">${escapeHtml(card.name ?? '')}</div>
       <div class="card-type">${escapeHtml(card.type ?? '')}</div>`;
     cardsEl.appendChild(el);
@@ -35,6 +40,17 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
+}
+
+// Only allow safe image sources: site-local "/...", http(s), or data:image/*.
+function safeImageSrc(raw) {
+  if (!raw) return '';
+  const url = String(raw).trim();
+  if (!url) return '';
+  if (url.startsWith('/')) return escapeHtml(url); // served by our local server (e.g. /art/c001.png)
+  if (url.startsWith('http://') || url.startsWith('https://')) return escapeHtml(url);
+  if (url.startsWith('data:image/')) return escapeHtml(url);
+  return '';
 }
 
 const source = new EventSource('/events');

@@ -10,6 +10,8 @@ html, body { margin: 0; padding: 0; background: transparent; }
   animation: pop .4s ease-out both;
 }
 .card-rarity { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; opacity: .8; }
+.card-art { width: 100%; flex: 1 1 auto; min-height: 90px; object-fit: cover; border-radius: 8px; margin: 8px 0; background: #0b0b12; }
+.card-art-empty { border: 1px dashed rgba(255,255,255,.18); }
 .card-name { font-size: 17px; font-weight: 800; margin: 8px 0; }
 .card-type { font-size: 12px; opacity: .7; }
 .card.common { border-color: #9aa0a6; }
