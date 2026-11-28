@@ -1,0 +1,7 @@
+node_modules/
+.env
+data/tokens.json
+data/inventory.json
+data/processed.json
+data/reward.json
+data/*.tmp

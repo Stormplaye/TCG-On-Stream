@@ -1,0 +1,20 @@
+html, body { margin: 0; padding: 0; background: transparent; }
+#stage { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px; font-family: system-ui, sans-serif; }
+#headline { font-size: 28px; font-weight: 800; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+#cards { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.card {
+  width: 150px; min-height: 200px; border-radius: 12px; padding: 10px;
+  background: linear-gradient(160deg, #2a2a3a, #14141f);
+  color: #fff; border: 3px solid #888; box-shadow: 0 6px 18px rgba(0,0,0,.5);
+  display: flex; flex-direction: column; justify-content: space-between;
+  animation: pop .4s ease-out both;
+}
+.card-rarity { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; opacity: .8; }
+.card-name { font-size: 17px; font-weight: 800; margin: 8px 0; }
+.card-type { font-size: 12px; opacity: .7; }
+.card.common { border-color: #9aa0a6; }
+.card.uncommon { border-color: #3fb950; }
+.card.rare { border-color: #58a6ff; }
+.card.epic { border-color: #bc8cff; }
+.card.legendary { border-color: #f2cc60; box-shadow: 0 0 18px rgba(242,204,96,.6); }
+@keyframes pop { from { transform: scale(.6) translateY(20px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }

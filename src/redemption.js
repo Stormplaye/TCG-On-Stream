@@ -1,0 +1,91 @@
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { paths, packConfig, featureFlags } from './config.js';
+import { loadCardPool } from './cards/pool.js';
+import { buildPack } from './cards/pack.js';
+import { grantCards } from './inventory.js';
+import { updateRedemptionStatus, sendChatMessage } from './twitch/helix.js';
+import { log } from './log.js';
+
+function loadProcessed() {
+  if (!existsSync(paths.processedFile)) return new Set();
+  try {
+    return new Set(JSON.parse(readFileSync(paths.processedFile, 'utf8')));
+  } catch {
+    return new Set();
+  }
+}
+
+function markProcessed(set, id) {
+  set.add(id);
+  mkdirSync(dirname(paths.processedFile), { recursive: true });
+  writeFileSync(paths.processedFile, JSON.stringify([...set], null, 2));
+}
+
+// Core handler for a `channel.channel_points_custom_reward_redemption.add` event.
+// - idempotent on redemption id (Twitch can retry)
+// - on success: grant random pack, notify overlay, optional chat, FULFILLED
+// - on error: CANCELED (refund the viewer's points)
+// - opts.dryRun skips Twitch API calls (offline testing) but still opens packs + emits
+export async function processRedemption(event, opts = {}) {
+  const { broadcasterId, rewardId, emit, dryRun = false } = opts;
+  const redemptionId = event.id;
+  const userId = event.user_id;
+  const userLogin = event.user_login ?? event.user_name ?? 'viewer';
+  const effectiveBroadcaster = broadcasterId ?? event.broadcaster_user_id;
+  const effectiveRewardId = rewardId ?? event.reward?.id;
+
+  const processed = loadProcessed();
+  if (processed.has(redemptionId)) {
+    log.warn('duplicate redemption ignored', redemptionId);
+    return;
+  }
+
+  try {
+    const pool = loadCardPool();
+    const pack = buildPack(pool, packConfig);
+    const user = grantCards(userId, userLogin, pack);
+
+    emit?.({
+      type: 'pack',
+      redemptionId,
+      user: { id: userId, login: userLogin, name: event.user_name ?? userLogin },
+      reward: event.reward ?? null,
+      cards: pack,
+      totalOwned: user.owned.length,
+    });
+
+    if (featureFlags.enableChat && !dryRun && effectiveBroadcaster) {
+      const summary = `${event.user_name ?? userLogin} opened a pack: ${pack
+        .map((c) => `${c.name} (${c.rarity})`)
+        .join(', ')}`;
+      await sendChatMessage({
+        broadcasterId: effectiveBroadcaster,
+        senderId: featureFlags.chatSenderId ?? effectiveBroadcaster,
+        message: `🎁 ${summary}`,
+      }).catch((e) => log.error('chat announce failed', e.message));
+    }
+
+    if (!dryRun) {
+      await settle(effectiveBroadcaster, effectiveRewardId, redemptionId, 'FULFILLED');
+    }
+    markProcessed(processed, redemptionId);
+  } catch (err) {
+    log.error('redemption failed; refunding', redemptionId, err.message);
+    if (!dryRun) {
+      await settle(effectiveBroadcaster, effectiveRewardId, redemptionId, 'CANCELED').catch((e) =>
+        log.error('refund failed', e.message)
+      );
+    }
+    emit?.({ type: 'error', redemptionId, message: err.message });
+    markProcessed(processed, redemptionId); // avoid double-refund on Twitch retry
+  }
+}
+
+async function settle(broadcasterId, rewardId, redemptionId, status) {
+  if (!broadcasterId || !rewardId) {
+    log.warn('cannot settle redemption without ids', { broadcasterId, rewardId });
+    return;
+  }
+  await updateRedemptionStatus({ broadcasterId, rewardId, redemptionId, status });
+}

@@ -1,0 +1,115 @@
+# Twitch Digital Packs (channel-points → random digital cards)
+
+A small Node.js (ESM, Node 20+) framework that lets viewers spend **Twitch channel points**
+on a custom reward to open a **random digital card pack**. On each redemption it picks
+cards server-side, stores per-viewer inventory, announces results in chat, shows a
+pack-opening animation on an **OBS browser-source overlay**, and marks the redemption
+**fulfilled** (or **cancels/refunds** it on error).
+
+## Requirements
+
+- **Node.js 20+** and npm.
+- A **Twitch Developer app**: https://dev.twitch.tv/console/apps (note Client ID + Secret;
+  redirect URL can be `http://localhost:3000`, unused by the device-code flow we use).
+- **The broadcaster must be Twitch Affiliate or Partner** — channel points only exist on
+  Affiliate/Partner channels. Points are per-channel and can't be shared across streams.
+- A **user access token for the broadcaster** with scope `channel:manage:redemptions`
+  (and `user:write:chat` if `ENABLE_CHAT=true`). `npm run auth` obtains it.
+- **Only the app that creates a reward can manage it** (read redemptions / settle them),
+  matched by client ID. Rewards made by hand in the dashboard can't be managed via API.
+
+## Setup
+
+```sh
+npm install
+cp .env.example .env        # fill in TWITCH_CLIENT_ID / TWITCH_CLIENT_SECRET
+npm run auth                # device-code OAuth; saves data/tokens.json (gitignored)
+npm run setup-reward        # creates/reuses the "Open a Pack" custom reward; saves data/reward.json
+npm start                   # connect EventSub + start overlay
+```
+
+- OBS: add a **Browser Source** pointing at `http://localhost:3000/overlay`.
+- Edit your card pool in `data/cards.json` (see schema below).
+- Redeem the reward in chat to test.
+
+## Offline test (no Twitch account)
+
+```sh
+npm run simulate            # injects a fake redemption through the same handler (dryRun)
+```
+
+It does NOT call Twitch; it verifies pack RNG + inventory and prints emitted events.
+
+## Card pool schema (`data/cards.json`)
+
+```json
+[
+  { "id": "c001", "name": "Static Spark", "rarity": "common",
+    "set": "Genesis", "type": "Spell", "image": "" }
+]
+```
+
+`rarity` drives weighting. Defaults (in `src/cards/pack.js`):
+`common 70, uncommon 20, rare 8, epic 1.5, legendary 0.5`.
+Pack size = `PACK_SIZE` (5). `GUARANTEE_PREMIUM=true` upgrades last slot if no premium.
+Randomness is **server-side** `crypto.randomInt`; no duplicates within a pack when pool allows.
+
+## How it works
+
+1. **Reward** — `ensureReward()` creates a custom reward `REWARD_TITLE` costing
+   `REWARD_COST`, `is_user_input_required=false`, `should_redemptions_skip_request_queue=false`.
+2. **EventSub (WebSocket)** — connect `wss://eventsub.wss.twitch.tv/ws`, on
+   `session_welcome` create subscription `channel.channel_points_custom_reward_redemption.add`
+   v1 with `condition.broadcaster_user_id` + `reward_id`. No public HTTPS endpoint needed.
+   `session_reconnect` is followed; `revocation` is logged.
+3. **Redemption** — `processRedemption()` is **idempotent** on redemption `id`
+   (`data/processed.json`). On match: `buildPack()` → `grantCards()` → emit overlay event →
+   optional chat message → `PATCH .../redemptions` `FULFILLED`. On error → `CANCELED`
+   (refund) + error event. Twitch can retry; duplicates are ignored.
+4. **Overlay** — local HTTP + SSE server (`/overlay`, `/events`, `/health`).
+
+## Scripts
+
+| Script | Purpose |
+| --- | --- |
+| `npm run auth` | device-code OAuth; saves broadcaster token |
+| `npm run setup-reward` | create/reuse custom reward |
+| `npm start` | run EventSub listener + overlay |
+| `npm run simulate` | offline dry-run of one fake redemption |
+
+## Files
+
+```
+src/config.js            env + defaults
+src/env.js               tiny .env loader
+src/twitch/auth.js       token store + refresh
+src/twitch/helix.js      Helix API wrapper
+src/twitch/eventsub.js   EventSub WebSocket client
+src/twitch/rewards.js    ensureReward()
+src/cards/{pool,pack,rng}.js   card pool, pack builder, secure RNG
+src/inventory.js         per-viewer JSON inventory
+src/redemption.js        core handler (idempotent, fulfill/refund)
+src/server.js            overlay HTTP + SSE
+src/index.js             main
+src/auth-cli.js          device-code OAuth CLI
+src/setup-reward.js      reward creation CLI
+src/simulate.js          offline test
+overlay/                 OBS browser-source overlay
+data/cards.json          card pool
+```
+
+## Security / honesty notes
+
+- Never paste tokens in chat. `.env` and `data/tokens.json` are gitignored. Token is not printed.
+- Only request scopes you use. Only the broadcaster can authorize channel-points scopes.
+- Helix has rate limits; EventSub retries notifications — keep handling idempotent.
+- Keep digital cards **non-monetary**. Check Twitch Terms/Community Guidelines on
+  gambling and channel-point games, especially if cards can be traded/sold for value.
+  Not legal advice.
+
+## Not yet verified
+
+Scaffolding only. Node/npm were not available in the authoring environment, so
+`npm install`, `npm run simulate`, and real Twitch calls have **not** been executed.
+Run `npm run simulate` first on a Node 20+ machine, then test against a real
+Affiliate/Partner channel.
