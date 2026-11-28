@@ -9,7 +9,8 @@
     "auth": "node src/auth-cli.js",
     "setup-reward": "node src/setup-reward.js",
     "start": "node src/index.js",
-    "simulate": "node src/simulate.js"
+    "simulate": "node src/simulate.js",
+    "preview-card": "node src/preview-card.js"
   },
   "dependencies": {
     "ws": "^8.18.0"

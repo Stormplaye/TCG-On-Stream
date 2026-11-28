@@ -115,6 +115,13 @@ html, body {
   filter: invert(100%); /* includes art, borders, text, rarity, foil overlay */
 }
 
+/* MISPRINT variant: each character in rarity/name/type slightly displaced randomly. */
+.card.misprint .misprint-char {
+  display: inline-block;
+  white-space: pre; /* preserve spaces */
+  transform: translate(var(--mx, 0), var(--my, 0));
+}
+
 /* FOIL variant: full-face shiny, colorful overlay. inset:0 covers entire card. */
 .card.foil {
   position: relative;

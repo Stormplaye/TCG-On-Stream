@@ -64,7 +64,7 @@ Foil is a **variant**, not a separate base card. `src/cards/variants.js` + `src/
 - **Additional foil cards beyond the first are incrementally more rare.** Let `k` = foil count. `k>=1`. `extra=k-1`. Weight for `extra=0` is `1`; `extra=n` is `FOIL_EXTRA_BASE_WEIGHT * FOIL_EXTRA_RARITY_FALLOFF^(n-1)` (`0.25`, `0.5` defaults in `src/cards/pack.js`). `k` capped at pack size. Which slots become foil is shuffled.
 - **Value:** foil **multiplies card value by 1.5x**. `appleSlicesForCard()` returns `baseAppleSlices * 1.5`. `appleSlices` on emitted/stored card is final; `baseAppleSlices` preserves pre-foil. A normal `common` = 2 → foil `common` = **3**; `legendary` = 32 → foil `legendary` = **48**.
 - **Flair:** `variant: "foil"`, `foil: true`, `baseCardId`, same `id`, same image/rarity/name. Overlay adds `.card.foil`; `::after { inset: 0; }` full-face shiny colorful animated overlay (`overlay/overlay.css`).
-- **Inventory:** variants tracked separately. `cardKey()` => `id` vs `id:foil`. `cardCounts`, `cardsById`, `uniqueCards`, totals use that key; `owned` keeps full snapshots.
+- **Inventory:** variants tracked separately. `cardKey()` => `id` / `id:foil` / `id:ghost` / `id:foil+ghost`. Compact `owned` has one entry per key with `count`, `acquiredAt` first time, `lastAcquiredAt`; `cardCounts`, `cardsById`, `uniqueCards`, totals use key.
 - Raw pool cards can include `"variant": "foil", "foil": true`, but generated foils are created automatically.
 
 ### Variant cards — Ghost
@@ -80,6 +80,35 @@ Ghost is a **separate stackable variant**, not a separate base card. `src/cards/
 - **Inventory key:** `cardKey()` => `id`, `id:foil`, `id:ghost`, `id:foil+ghost`. `cardsById` includes `variants`, `foil`, `ghost`, `appleSlices`. Raw pool `"variant": "ghost"` / `"ghost": true` supported.
 - **Value examples:** normal `common`=2; foil=3; ghost=4; **foil+ghost=6**. `legendary`=32; foil=48; ghost=64; foil+ghost=96.
 
+### Variant cards — Misprint
+
+Misprint is **third stackable variant**, not a separate base card. `src/cards/variants.js` + `src/cards/pack.js`:
+
+- **No misprint guaranteed.** No minimum.
+- **Exceedingly rare; rarer than foil+ghost.** `P(misprint in pack) = P(foil+ghost in pack) * MISPRINT_RARITY_FACTOR`, default `MISPRINT_RARITY_FACTOR = 0.01`. `< P(foil+ghost)`, `< 1`. One misprint slot max per pack. Applied after foil+ghost. `P(foil+ghost+misprint on one card) > 0` when `P(foil+ghost)>0`, though incredibly unlikely; `foilGhostMisprintPackProbability(size)`. **Foil + misprint + ghost all at once is entirely possible.**
+- **Value:** misprint **multiplies card value by 5x**. `appleSlicesForCard()` returns `baseAppleSlices * (foil ? 1.5 : 1) * (ghost ? 2 : 1) * (misprint ? 5 : 1)`. **Multipliers stack.** foil+ghost+misprint = **15x**. Ghost base=2→foil ghost misprint **30**; legendary=32→foil ghost misprint **480**.
+- **Flair:** `variant: "misprint"`, `misprint: true`, `baseCardId`, same id/name/rarity/image. **Each character in `name`, `type`, and `rarity` is slightly displaced in a random direction** (`overlay/overlay.js` `misprintText`, CSS `.card.misprint .misprint-char { transform: translate(...); }`). Art itself isn't displaced. 
+- **Stackable representation:** `variants` array. `variantKey` returns e.g. `foil+ghost+misprint`. `.card.foil.ghost.misprint`. Inventory `id:foil+ghost+misprint`. Raw pool `"variant": "misprint"` / `"misprint": true` supported.
+- `applyMisprint(..., ghostRarityFactor, misprintRarityFactor)` / `buildPack(..., { misprintRarityFactor })`.
+
+### Individual card preview
+
+**No Twitch; no inventory mutation.** `npm run preview-card`. Starts same overlay server; `http://localhost:3000/overlay`. OBS Browser Source can use same URL. Prints card exactly in one slot. Replays latest SSE event to clients that connect after broadcast.
+
+Examples (verbatim; replace `c001` with real id):
+
+```powershell
+npm run preview-card -- --id c001
+npm run preview-card -- --id c001 --rarity legendary
+npm run preview-card -- --id c001 --rarity legendary --variant foil+ghost+misprint
+npm run preview-card -- --id c001 --variants foil,ghost,misprint
+npm run preview-card -- --id c001 --all                  # foil+ghost+misprint
+npm run preview-card -- --id c001 --rarity legendary --all --appleSlices 10
+npm run preview-card -- --id c001 --port 3001
+```
+
+Flags: `--id`, `--name`, `--display-name`, `--type`, `--rarity`, `--set`, `--image`, `--appleSlices`/`--apple-slices`, `--variant`, `--variants`, `--foil`, `--ghost`, `--misprint`, `--all`, `--port`. `--appleSlices` is **base before variant multipliers**; final `appleSlices` prints effect. Not writing `data/inventory.json`.
+
 ## How it works
 
 1. **Reward** — `ensureReward()` creates a custom reward `REWARD_TITLE` costing
@@ -92,7 +121,18 @@ Ghost is a **separate stackable variant**, not a separate base card. `src/cards/
    (`data/processed.json`). On match: `buildPack()` → `grantCards()` → emit overlay event →
    optional chat message → `PATCH .../redemptions` `FULFILLED`. On error → `CANCELED`
    (refund) + error event. Twitch can retry; duplicates are ignored.
-4. **Overlay** — local HTTP + SSE server (`/overlay`, `/events`, `/health`).
+4. **Overlay** - local HTTP + SSE server (`/overlay`, `/events`, `/health`).
+
+### Compact inventory (`data/inventory.json`)
+
+`src/inventory.js` stores **one `owned` entry per unique `cardKey`, not one entry per opened copy**.
+
+- `cardKey = id` for normal; `id:foil`, `id:ghost`, `id:foil+ghost` for variants. **Duplicate means same `id` AND same full sorted variant set.** Foil normal aren't duplicates; foil vs foil+ghost aren't duplicates.
+- `count` = number of copies opened. `cardsOpened` = total copies. `uniqueCards` = number of `owned` entries.
+- `acquiredAt` = **first time that exact card instance was acquired**; it is not overwritten on re-acquire. `lastAcquiredAt` = most recent re-acquire.
+- `appleSlices` = value per copy; `totalAppleSlices` = `count * appleSlices`. `mostValuableCard` points to highest per-copy `appleSlices`, tie -> earliest `acquiredAt`.
+- `cardsById` / `cardCounts` are derived in `getInventory` / `getCollectionSummary`, not duplicated in JSON. `owned` keeps a compact card snapshot + count.
+- **Old bulky inventory migrates:** reading old every-copy `owned`, `firstOpenedAt`, etc. recomputes counts; next `grantCards` writes compact form.
 
 ## Scripts
 

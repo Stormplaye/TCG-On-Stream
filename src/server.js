@@ -22,6 +22,7 @@ const MIME = {
 //   GET /health         -> { ok: true }
 export function createOverlayServer({ port = 3000, overlayDir }) {
   const clients = new Set();
+  let lastBroadcast = null;
 
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
@@ -41,6 +42,7 @@ export function createOverlayServer({ port = 3000, overlayDir }) {
       });
       res.write('retry: 3000\n\n');
       clients.add(res);
+      if (lastBroadcast) res.write(`data: ${JSON.stringify(lastBroadcast)}\n\n`); // replay latest
       req.on('close', () => clients.delete(res));
       return;
     }
@@ -66,6 +68,7 @@ export function createOverlayServer({ port = 3000, overlayDir }) {
     server,
     listen: () => new Promise((resolve) => server.listen(port, resolve)),
     broadcast: (obj) => {
+      lastBroadcast = obj;
       const data = `data: ${JSON.stringify(obj)}\n\n`;
       for (const c of clients) c.write(data);
     },

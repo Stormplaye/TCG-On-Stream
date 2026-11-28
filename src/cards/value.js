@@ -1,8 +1,15 @@
-import { isFoil, isGhost, FOIL_VALUE_MULTIPLIER, GHOST_VALUE_MULTIPLIER } from './variants.js';
+import {
+  isFoil,
+  isGhost,
+  isMisprint,
+  FOIL_VALUE_MULTIPLIER,
+  GHOST_VALUE_MULTIPLIER,
+  MISPRINT_VALUE_MULTIPLIER,
+} from './variants.js';
 
 // Card value, measured in "apple slices".
 // Per-card `appleSlices` (or legacy `apple_slices` / `value`) overrides the rarity default.
-// Variant multipliers stack. foil = 1.5x, ghost = 2x, foil+ghost = 3x.
+// Variant multipliers stack. foil=1.5x, ghost=2x, misprint=5x. foil+ghost+misprint=15x.
 
 export const DEFAULT_APPLE_SLICES_BY_RARITY = {
   common: 2,
@@ -27,7 +34,8 @@ export function appleSlicesForCard(card) {
   const base = appleSlicesBaseForCard(card);
   const foilMult = isFoil(card) ? FOIL_VALUE_MULTIPLIER : 1;
   const ghostMult = isGhost(card) ? GHOST_VALUE_MULTIPLIER : 1;
-  return base * foilMult * ghostMult;
+  const misprintMult = isMisprint(card) ? MISPRINT_VALUE_MULTIPLIER : 1;
+  return base * foilMult * ghostMult * misprintMult;
 }
 
 export function packAppleSlices(cards) {

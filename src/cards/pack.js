@@ -1,5 +1,5 @@
 import { weightedPick, secureRandom } from './rng.js';
-import { makeFoil, makeGhost } from './variants.js';
+import { makeFoil, makeGhost, makeMisprint } from './variants.js';
 import { appleSlicesForCard } from './value.js';
 
 // Example rarity weights (relative). Tune to your economy.
@@ -19,12 +19,16 @@ export const FOIL_EXTRA_BASE_WEIGHT = 0.25; // chance weight for extra #1 vs no 
 export const FOIL_EXTRA_RARITY_FALLOFF = 0.5; // extra #N weight *= falloff each additional
 
 // Ghost variant.
-// No ghost guaranteed. Slightly rarer than exactly-two-foils in a pack. Can stack on foil.
+// No ghost guaranteed. Slightly rarer than exactly-two-foils in a pack. Can stack.
 export const GHOST_RARITY_FACTOR = 0.8; // P(ghost in pack) = P(exactly two foils) * factor
+
+// Misprint variant.
+// Exceedingly rare. Even rarer than foil+ghost. No guarantee. Can stack with foil/ghost.
+export const MISPRINT_RARITY_FACTOR = 0.01; // P(misprint) = P(foil+ghost) * factor
 
 // Build one pack. Server-side weighted random draws, no duplicates within a pack
 // when the pool is big enough. Optionally guarantee a premium in the last slot.
-// Foil applied AFTER rarity draws/premium. Ghost applied after foil; variants stack.
+// Foil applied AFTER rarity draws/premium. Ghost after foil. Misprint after ghost. Variants stack.
 export function buildPack(pool, opts = {}) {
   const size = Math.max(0, Math.floor(opts.size ?? 5));
   const weights = opts.rarityWeights ?? DEFAULT_RARITY_WEIGHTS;
@@ -54,9 +58,13 @@ export function buildPack(pool, opts = {}) {
     }
   }
 
+  const ghostRarityFactor = opts.ghostRarityFactor ?? GHOST_RARITY_FACTOR;
+  const misprintRarityFactor = opts.misprintRarityFactor ?? MISPRINT_RARITY_FACTOR;
+
   let result = cards;
   if (opts.foilGuaranteed ?? true) result = applyFoil(result);
-  result = applyGhost(result, opts.ghostRarityFactor ?? GHOST_RARITY_FACTOR);
+  result = applyGhost(result, ghostRarityFactor);
+  result = applyMisprint(result, ghostRarityFactor, misprintRarityFactor);
 
   // Stamp canonical apple-slice value after all variants are applied.
   return result.map((card) => ({ ...card, appleSlices: appleSlicesForCard(card) }));
@@ -81,6 +89,20 @@ function applyGhost(cards, rarityFactor = GHOST_RARITY_FACTOR) {
 
   const slot = shuffle(Array.from({ length: size }, (_, i) => i))[0];
   return cards.map((card, index) => (index === slot ? makeGhost(card) : card));
+}
+
+// No misprint guaranteed. One misprint slot max per pack. Applied after foil+ghost; can stack with both.
+function applyMisprint(
+  cards,
+  ghostRarityFactor = GHOST_RARITY_FACTOR,
+  misprintRarityFactor = MISPRINT_RARITY_FACTOR
+) {
+  const size = cards.length;
+  if (size <= 0) return cards;
+  if (secureRandom() >= misprintPackProbability(size, ghostRarityFactor, misprintRarityFactor)) return cards;
+
+  const slot = shuffle(Array.from({ length: size }, (_, i) => i))[0];
+  return cards.map((card, index) => (index === slot ? makeMisprint(card) : card));
 }
 
 function chooseFoilCount(size) {
@@ -114,9 +136,43 @@ export function exactlyTwoFoilsProbability(size) {
   return two ? two.weight / total : 0;
 }
 
-// Slightly rarer than exactly-two-foils. Never guaranteed.
+// P(ghost in pack). Slightly rarer than exactly-two-foils. Never guaranteed.
 export function ghostPackProbability(size, rarityFactor = GHOST_RARITY_FACTOR) {
   return exactlyTwoFoilsProbability(size) * rarityFactor;
+}
+
+export function expectedFoilCount(size) {
+  const entries = foilCountDistribution(size);
+  const total = entries.reduce((sum, e) => sum + e.weight, 0);
+  if (total <= 0) return 0;
+  return entries.reduce((sum, e) => sum + (1 + e.extra) * e.weight, 0) / total;
+}
+
+// P(foil+ghost). Ghost slot is chosen uniformly after foil; needs at least 2 slots.
+export function foilGhostPackProbability(size, ghostRarityFactor = GHOST_RARITY_FACTOR) {
+  if (size <= 1) return 0;
+  return ghostPackProbability(size, ghostRarityFactor) * (expectedFoilCount(size) / size);
+}
+
+// P(misprint in pack). Exceedingly rare; rarer than foil+ghost. No guarantee.
+export function misprintPackProbability(
+  size,
+  ghostRarityFactor = GHOST_RARITY_FACTOR,
+  misprintRarityFactor = MISPRINT_RARITY_FACTOR
+) {
+  return foilGhostPackProbability(size, ghostRarityFactor) * misprintRarityFactor;
+}
+
+// P(foil + ghost + misprint all on one card). Possible if P(misprint)>0 and P(foil+ghost)>0.
+export function foilGhostMisprintPackProbability(
+  size,
+  ghostRarityFactor = GHOST_RARITY_FACTOR,
+  misprintRarityFactor = MISPRINT_RARITY_FACTOR
+) {
+  const pFoilGhost = foilGhostPackProbability(size, ghostRarityFactor);
+  const pMisprint = misprintPackProbability(size, ghostRarityFactor, misprintRarityFactor);
+  // Misprint slot must be same slot that has foil+ghost. `applyMisprint` slot is uniform after ghost.
+  return (pMisprint * pFoilGhost) / size;
 }
 
 function shuffle(arr, rand = secureRandom) {

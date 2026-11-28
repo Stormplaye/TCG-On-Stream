@@ -16,17 +16,22 @@ function renderPack(evt) {
   cardsEl.innerHTML = '';
   evt.cards.forEach((card, i) => {
     const el = document.createElement('div');
-    el.className = `card ${RARITY_CLASS[card.rarity] ?? 'common'}${isFoilCard(card) ? ' foil' : ''}${isGhostCard(card) ? ' ghost' : ''}`;
+    el.className = `card ${RARITY_CLASS[card.rarity] ?? 'common'}${isFoilCard(card) ? ' foil' : ''}${isGhostCard(card) ? ' ghost' : ''}${isMisprintCard(card) ? ' misprint' : ''}`;
     el.style.animationDelay = `${i * 0.12}s`;
     const art = safeImageSrc(card.image);
     const artHtml = art
       ? `<img class="card-art" src="${art}" alt="${escapeHtml(card.name ?? '')}" />`
       : `<div class="card-art card-art-empty" aria-hidden="true"></div>`;
+    const misprint = isMisprintCard(card);
+    const rarityText = `${card.rarity ?? ''}${isFoilCard(card) ? ' · FOIL' : ''}${isGhostCard(card) ? ' · GHOST' : ''}${misprint ? ' · MISPRINT' : ''}`;
+    const rarityHtml = misprint ? misprintText(rarityText) : escapeHtml(rarityText);
+    const nameHtml = misprint ? misprintText(card.name ?? '') : escapeHtml(card.name ?? '');
+    const typeHtml = misprint ? misprintText(card.type ?? '') : escapeHtml(card.type ?? '');
     el.innerHTML = `
-      <div class="card-rarity">${escapeHtml(card.rarity ?? '')}${isFoilCard(card) ? ' · FOIL' : ''}${isGhostCard(card) ? ' · GHOST' : ''}</div>
+      <div class="card-rarity">${rarityHtml}</div>
       ${artHtml}
-      <div class="card-name">${escapeHtml(card.name ?? '')}</div>
-      <div class="card-type">${escapeHtml(card.type ?? '')}</div>
+      <div class="card-name">${nameHtml}</div>
+      <div class="card-type">${typeHtml}</div>
       <div class="card-value">${cardAppleSlices(card)} apple slices</div>`;
     cardsEl.appendChild(el);
   });
@@ -54,6 +59,21 @@ function isFoilCard(card) {
 
 function isGhostCard(card) {
   return card?.ghost === true || card?.variant === 'ghost' || card?.variant?.includes?.('ghost') || card?.variants?.includes?.('ghost');
+}
+
+function isMisprintCard(card) {
+  return card?.misprint === true || card?.variant === 'misprint' || card?.variant?.includes?.('misprint') || card?.variants?.includes?.('misprint');
+}
+
+// Misprint: each character in rarity/name/type is slightly displaced in a random direction.
+function misprintText(text) {
+  return Array.from(String(text ?? '')).map((ch) => {
+    const angle = Math.random() * Math.PI * 2;
+    const amount = 0.04 + Math.random() * 0.05; // slight, in em
+    const dx = Math.cos(angle) * amount;
+    const dy = Math.sin(angle) * amount;
+    return `<span class="misprint-char" style="--mx:${dx.toFixed(3)}em;--my:${dy.toFixed(3)}em">${escapeHtml(ch)}</span>`;
+  }).join('');
 }
 
 // Only allow safe image sources: site-local "/...", http(s), or data:image/*.
