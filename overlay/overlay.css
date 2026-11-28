@@ -72,7 +72,7 @@ html, body {
   flex: 0 0 100px; /* fixed art height so bottom text isn't pushed out */
   height: 100px;
   width: 100%;
-  object-fit: cover;
+  object-fit: contain; /* never crop art; use cover only for full-bleed art + safe area */
   border-radius: 8px;
   margin: 8px 0;
   background: #0b0b12;
