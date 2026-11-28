@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import { paths, packConfig, featureFlags } from './config.js';
 import { loadCardPool } from './cards/pool.js';
 import { buildPack } from './cards/pack.js';
+import { appleSlicesForCard, packAppleSlices } from './cards/value.js';
 import { grantCards } from './inventory.js';
 import { updateRedemptionStatus, sendChatMessage } from './twitch/helix.js';
 import { log } from './log.js';
@@ -52,12 +53,17 @@ export async function processRedemption(event, opts = {}) {
       user: { id: userId, login: userLogin, name: event.user_name ?? userLogin },
       reward: event.reward ?? null,
       cards: pack,
-      totalOwned: user.owned.length,
+      packAppleSlices: packAppleSlices(pack),
+      totalOwned: user.cardsOpened ?? user.owned?.length ?? 0,
+      cardsOpened: user.cardsOpened ?? user.owned?.length ?? 0,
+      totalAppleSlices: user.totalAppleSlices ?? 0,
+      uniqueCards: user.uniqueCards ?? 0,
+      mostValuableCard: user.mostValuableCard ?? null,
     });
 
     if (featureFlags.enableChat && !dryRun && effectiveBroadcaster) {
       const summary = `${event.user_name ?? userLogin} opened a pack: ${pack
-        .map((c) => `${c.name} (${c.rarity})`)
+        .map((c) => `${c.name} (${c.rarity}, ${appleSlicesForCard(c)} slices)`)
         .join(', ')}`;
       await sendChatMessage({
         broadcasterId: effectiveBroadcaster,

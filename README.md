@@ -45,11 +45,13 @@ It does NOT call Twitch; it verifies pack RNG + inventory and prints emitted eve
 ```json
 [
   { "id": "c001", "name": "Static Spark", "rarity": "common",
-    "set": "Genesis", "type": "Spell", "image": "" }
+    "set": "Genesis", "type": "Spell", "image": "", "appleSlices": 2 }
 ]
 ```
 
-`image` is optional. Use `""` (no art), a site-local path like `/art/c001.png` placed in `overlay/art/`, an `http(s)://` URL, or a `data:image/...` URI. Supported types include PNG, JPEG, GIF, WebP, AVIF, SVG. `rarity` drives weighting. Defaults (in `src/cards/pack.js`):
+`image` is optional. Use `""` (no art), a site-local path like `/art/c001.png` placed in `overlay/art/`, an `http(s)://` URL, or a `data:image/...` URI. Supported types include PNG, JPEG, GIF, WebP, AVIF, SVG.
+
+**Value in apple slices.** `appleSlices` is optional. If present it overrides the rarity default; otherwise values come from `src/cards/value.js`. Defaults: `common` = **2**, `uncommon` = **4**, `rare` = **8**, `epic` = **16**, `legendary` = **32** ("and so on" = doubles each tier; unknown rarities fall back to `common` = 2). Legacy `apple_slices` / `value` are also read. `rarity` drives pack weighting separately. Defaults (in `src/cards/pack.js`):
 `common 70, uncommon 20, rare 8, epic 1.5, legendary 0.5`.
 Pack size = `PACK_SIZE` (5). `GUARANTEE_PREMIUM=true` upgrades last slot if no premium.
 Randomness is **server-side** `crypto.randomInt`; no duplicates within a pack when pool allows.
@@ -86,7 +88,7 @@ src/twitch/auth.js       token store + refresh
 src/twitch/helix.js      Helix API wrapper
 src/twitch/eventsub.js   EventSub WebSocket client
 src/twitch/rewards.js    ensureReward()
-src/cards/{pool,pack,rng}.js   card pool, pack builder, secure RNG
+src/cards/{pool,pack,rng,value}.js card pool, pack builder, secure RNG, apple-slice values
 src/inventory.js         per-viewer JSON inventory
 src/redemption.js        core handler (idempotent, fulfill/refund)
 src/server.js            overlay HTTP + SSE

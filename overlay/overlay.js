@@ -26,7 +26,8 @@ function renderPack(evt) {
       <div class="card-rarity">${escapeHtml(card.rarity ?? '')}</div>
       ${artHtml}
       <div class="card-name">${escapeHtml(card.name ?? '')}</div>
-      <div class="card-type">${escapeHtml(card.type ?? '')}</div>`;
+      <div class="card-type">${escapeHtml(card.type ?? '')}</div>
+      <div class="card-value">${cardAppleSlices(card)} apple slices</div>`;
     cardsEl.appendChild(el);
   });
   clearTimeout(clearTimer);
@@ -40,6 +41,11 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
+}
+
+function cardAppleSlices(card) {
+  const n = Number(card?.appleSlices ?? card?.apple_slices ?? card?.value);
+  return Number.isFinite(n) ? n : '';
 }
 
 // Only allow safe image sources: site-local "/...", http(s), or data:image/*.

@@ -27,4 +27,8 @@ await processRedemption(event, {
 });
 
 const inv = getInventory(event.user_id);
-console.log('\nInventory for', event.user_login, '->', inv?.owned?.length ?? 0, 'cards total');
+console.log('\nInventory for', event.user_login);
+console.log('cards opened total:', inv?.cardsOpened ?? inv?.owned?.length ?? 0);
+console.log('unique cards:', inv?.uniqueCards ?? 0);
+console.log('total apple slices:', inv?.totalAppleSlices ?? 0);
+console.log('most valuable card:', JSON.stringify(inv?.mostValuableCard ?? null, null, 2));

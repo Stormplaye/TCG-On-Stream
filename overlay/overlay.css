@@ -1,22 +1,116 @@
-html, body { margin: 0; padding: 0; background: transparent; }
-#stage { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px; font-family: system-ui, sans-serif; }
-#headline { font-size: 28px; font-weight: 800; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
-#cards { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
-.card {
-  width: 150px; min-height: 200px; border-radius: 12px; padding: 10px;
-  background: linear-gradient(160deg, #2a2a3a, #14141f);
-  color: #fff; border: 3px solid #888; box-shadow: 0 6px 18px rgba(0,0,0,.5);
-  display: flex; flex-direction: column; justify-content: space-between;
-  animation: pop .4s ease-out both;
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden; /* OBS window is the viewport; layout below guarantees one row */
 }
-.card-rarity { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; opacity: .8; }
-.card-art { width: 100%; flex: 1 1 auto; min-height: 90px; object-fit: cover; border-radius: 8px; margin: 8px 0; background: #0b0b12; }
-.card-art-empty { border: 1px dashed rgba(255,255,255,.18); }
-.card-name { font-size: 17px; font-weight: 800; margin: 8px 0; }
-.card-type { font-size: 12px; opacity: .7; }
+
+#stage {
+  width: 100%;
+  min-height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 16px;
+  font-family: system-ui, sans-serif;
+}
+
+#headline {
+  flex: 0 0 auto;
+  font-size: 28px;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+  text-align: center;
+}
+
+/* ONE ROW: never wrap. Cards shrink to fit available width. */
+#cards {
+  width: 100%;
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: nowrap; /* was wrap; final card could drop below + clip */
+  gap: 12px;
+  justify-content: center;
+  align-items: stretch;
+  padding-bottom: 4px;
+}
+
+.card {
+  flex: 1 1 0; /* equal widths, shrink together */
+  min-width: 0; /* allow shrinking; prevents overflow forcing wrap */
+  max-width: 220px;
+  min-height: 240px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  padding: 10px;
+  background: linear-gradient(160deg, #2a2a3a, #14141f);
+  color: #fff;
+  border: 3px solid #888;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: visible; /* don't hide bottom; make sure OBS height is tall enough */
+  animation: pop 0.4s ease-out both;
+}
+
+.card-rarity {
+  flex: 0 0 auto;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  opacity: 0.8;
+}
+
+.card-art {
+  flex: 0 0 100px; /* fixed art height so bottom text isn't pushed out */
+  height: 100px;
+  width: 100%;
+  object-fit: cover;
+  border-radius: 8px;
+  margin: 8px 0;
+  background: #0b0b12;
+}
+
+.card-art-empty {
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+}
+
+.card-name {
+  flex: 0 0 auto;
+  font-size: 17px;
+  font-weight: 800;
+  margin: 8px 0;
+  overflow-wrap: anywhere; /* long names wrap inside card, not push bottom out */
+}
+
+.card-type {
+  flex: 0 0 auto;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.card-value {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 700;
+  color: #f2cc60;
+  margin-top: 4px;
+}
+
 .card.common { border-color: #9aa0a6; }
 .card.uncommon { border-color: #3fb950; }
 .card.rare { border-color: #58a6ff; }
 .card.epic { border-color: #bc8cff; }
-.card.legendary { border-color: #f2cc60; box-shadow: 0 0 18px rgba(242,204,96,.6); }
-@keyframes pop { from { transform: scale(.6) translateY(20px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
+.card.legendary { border-color: #f2cc60; box-shadow: 0 0 18px rgba(242, 204, 96, 0.6); }
+
+@keyframes pop {
+  from { transform: scale(0.6) translateY(20px); opacity: 0; }
+  to { transform: scale(1) translateY(0); opacity: 1; }
+}
