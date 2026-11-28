@@ -17,6 +17,7 @@ export const DEFAULT_APPLE_SLICES_BY_RARITY = {
   rare: 8, // "and so on": doubles each rarity tier
   epic: 16,
   legendary: 32,
+  lore: 64, // rarity above legendary; more valuable than other cards before variants
 };
 
 export function appleSlicesBaseForCard(card) {

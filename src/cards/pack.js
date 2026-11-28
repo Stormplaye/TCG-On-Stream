@@ -9,9 +9,10 @@ export const DEFAULT_RARITY_WEIGHTS = {
   rare: 8,
   epic: 1.5,
   legendary: 0.5,
+  lore: 0.05, // exceedingly rare; rarer than legendary. Tune; lore requires a lore pool card.
 };
 
-export const PREMIUM_RARITIES = ['rare', 'epic', 'legendary'];
+export const PREMIUM_RARITIES = ['rare', 'epic', 'legendary', 'lore'];
 
 // Foil variant.
 // At least ONE foil in every pack. Additional foil cards beyond the first are incrementally rarer.

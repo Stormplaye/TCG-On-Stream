@@ -2,6 +2,10 @@
 const headline = document.getElementById('headline');
 const cardsEl = document.getElementById('cards');
 let clearTimer = null;
+let loreAudio = null;
+
+// User-provided cue. Put file at overlay/sounds/lore.mp3 (mp3/wav/ogg/webm/m4a/aac/flac; browser/OBS support dependent).
+const LORE_SOUND_SRC = '/sounds/lore.mp3';
 
 const RARITY_CLASS = {
   common: 'common',
@@ -9,6 +13,7 @@ const RARITY_CLASS = {
   rare: 'rare',
   epic: 'epic',
   legendary: 'legendary',
+  lore: 'lore',
 };
 
 function renderPack(evt) {
@@ -16,6 +21,7 @@ function renderPack(evt) {
   cardsEl.innerHTML = '';
   cardsEl.classList.remove('showoff');
   clearShowoffSummary();
+  if (!evt.soundSuppress && (evt.cards ?? []).some(isLoreCard)) playLoreSound();
   evt.cards.forEach((card, i) => {
     const el = document.createElement('div');
     el.className = `card ${RARITY_CLASS[card.rarity] ?? 'common'}${isFoilCard(card) ? ' foil' : ''}${isGhostCard(card) ? ' ghost' : ''}${isMisprintCard(card) ? ' misprint' : ''}`;
@@ -49,7 +55,7 @@ function renderPack(evt) {
 function renderShowoff(evt) {
   const name = evt.user?.name ?? evt.user?.login ?? 'Someone';
   const topFive = evt.topFiveCards ?? [];
-  renderPack({ ...evt, type: 'pack', cards: topFive, user: evt.user });
+  renderPack({ ...evt, type: 'pack', cards: topFive, user: evt.user, soundSuppress: true });
 
   headline.textContent = `${name} Shows Off!`;
   cardsEl.classList.add('showoff');
@@ -90,6 +96,22 @@ function isGhostCard(card) {
 
 function isMisprintCard(card) {
   return card?.misprint === true || card?.variant === 'misprint' || card?.variant?.includes?.('misprint') || card?.variants?.includes?.('misprint');
+}
+
+function isLoreCard(card) {
+  return String(card?.rarity ?? '').toLowerCase() === 'lore';
+}
+
+// Play once per render if any Lore card appears. Same cue for real pack + individual preview.
+function playLoreSound() {
+  try {
+    if (!loreAudio) loreAudio = new Audio(LORE_SOUND_SRC);
+    loreAudio.currentTime = 0;
+    const played = loreAudio.play();
+    if (played?.catch) played.catch((err) => console.warn('Lore sound blocked:', err.message));
+  } catch (err) {
+    console.warn('Lore sound failed:', err.message);
+  }
 }
 
 // Misprint: each character in rarity/name/type is slightly displaced in a random direction.

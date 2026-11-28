@@ -14,6 +14,10 @@
   { "id": "r002", "name": "Storm Recall", "rarity": "rare", "set": "Genesis", "type": "Spell", "image": "/art/allart.gif" },
 
   { "id": "e001", "name": "Ancient Forge", "rarity": "epic", "set": "Genesis", "type": "Artifact", "image": "/art/allart.gif" },
+  { "id": "e002", "name": "Lore Eater", "rarity": "epic", "set": "Genesis", "type": "Creature", "image": "/art/allart.gif" },
 
-  { "id": "l001", "name": "Sovereign of Dawn", "rarity": "legendary", "set": "Genesis", "type": "Creature", "image": "/art/allart.gif" }
+  { "id": "l001", "name": "Sovereign of Dawn", "rarity": "legendary", "set": "Genesis", "type": "Creature", "image": "/art/allart.gif" },
+  { "id": "l002", "name": "Beginning of the End", "rarity": "legendary", "set": "Genesis", "type": "Spell", "image": "/art/allart.gif" },
+
+  { "id": "s001", "name": "Natilas", "rarity": "lore", "set": "Genesis", "type": "Creature", "image": "/art/allart.gif" }
 ]

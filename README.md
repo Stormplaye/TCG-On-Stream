@@ -51,8 +51,8 @@ It does NOT call Twitch; it verifies pack RNG + inventory and prints emitted eve
 
 `image` is optional. Use `""` (no art), a site-local path like `/art/c001.png` placed in `overlay/art/`, an `http(s)://` URL, or a `data:image/...` URI. Supported types include PNG, JPEG, GIF, WebP, AVIF, SVG.
 
-**Value in apple slices.** `appleSlices` is optional. If present it overrides the rarity default; otherwise values come from `src/cards/value.js`. Defaults: `common` = **2**, `uncommon` = **4**, `rare` = **8**, `epic` = **16**, `legendary` = **32** ("and so on" = doubles each tier; unknown rarities fall back to `common` = 2). Legacy `apple_slices` / `value` are also read. `rarity` drives pack weighting separately. Defaults (in `src/cards/pack.js`):
-`common 70, uncommon 20, rare 8, epic 1.5, legendary 0.5`.
+**Value in apple slices.** `appleSlices` is optional. If present it overrides the rarity default; otherwise values come from `src/cards/value.js`. Defaults: `common` = **2**, `uncommon` = **4**, `rare` = **8**, `epic` = **16**, `legendary` = **32**, **`lore` = 64** (`lore` rarity above legendary; "and so on" = doubles each tier; unknown rarities fall back to `common` = 2). Legacy `apple_slices` / `value` are also read. `rarity` drives pack weighting separately. Defaults (in `src/cards/pack.js`):
+`common 70, uncommon 20, rare 8, epic 1.5, legendary 0.5, lore 0.05`. **`lore` is exceedingly rare; rarer than `legendary`**; requires a `"rarity": "lore"` pool card. `PREMIUM_RARITIES` includes `lore`.
 Pack size = `PACK_SIZE` (5). `GUARANTEE_PREMIUM=true` upgrades last slot if no premium.
 Randomness is **server-side** `crypto.randomInt`; no duplicates within a pack when pool allows.
 
@@ -100,6 +100,7 @@ Examples (verbatim; replace `c001` with real id):
 ```powershell
 npm run preview-card -- --id c001
 npm run preview-card -- --id c001 --rarity legendary
+npm run preview-card -- --id c001 --rarity lore
 npm run preview-card -- --id c001 --rarity legendary --variant foil+ghost+misprint
 npm run preview-card -- --id c001 --variants foil,ghost,misprint
 npm run preview-card -- --id c001 --all                  # foil+ghost+misprint
@@ -142,6 +143,15 @@ npm run setup-reward
 npm start
 # Twitch redeem "Show Off"
 ```
+
+### Lore rarity + sound cue
+
+- **`rarity: "lore"`**, rarity **above legendary**. `DEFAULT_RARITY_WEIGHTS.lore=0.05` vs `legendary=0.5`; no guarantee; still needs a `lore` card in `data/cards.json`. `PREMIUM_RARITIES` includes `lore`; `GUARANTEE_PREMIUM` can upgrade to it. 
+- **Value:** `DEFAULT_APPLE_SLICES_BY_RARITY.lore=64`; more than `legendary=32`; variant multipliers still stack (`appleSlices` base overrides). `.card.lore`.
+- **Border:** distinct **colorful gradient border** `.card.lore { border-image: linear-gradient(...); }`, `padding-box`/`border-box`, shadow. Stacks with foil/ghost/misprint CSS.
+- **Sound cue:** user-provided **`overlay/sounds/lore.mp3`**. `LORE_SOUND_SRC='/sounds/lore.mp3'`; `renderPack` plays **once per render** if any `rarity==="lore"`, including **`npm run preview-card -- --id ... --rarity lore`**. **Same cue real pack + individual preview.** Show Off top-five suppresses sound. 
+- **Supported:** browser/OBS-dependent `.mp3`, `.wav`, `.ogg`, `.oga`, `.webm`, `.m4a`, `.aac`, `.flac`. **`mp3`/`wav` safest.** Server MIME added. To use another filename/extension, place in `overlay/sounds/` and edit `LORE_SOUND_SRC`. Not bundling audio; provide file. Browser autoplay/OBS audio permissions may block `Audio.play()`; `.catch` logs. 
+- `npm run preview-card -- --id c001 --rarity lore`. 
 
 ## How it works
 

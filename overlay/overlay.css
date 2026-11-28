@@ -112,6 +112,17 @@ html, body {
 .card.epic { border-color: #bc8cff; }
 .card.legendary { border-color: #f2cc60; box-shadow: 0 0 18px rgba(242, 204, 96, 0.6); }
 
+/* LORE rarity (above legendary): distinct animated-colorful gradient border. */
+.card.lore {
+  border-color: transparent;
+  border-image: linear-gradient(135deg, #ff4ecd, #4facfe, #00f5d4, #f9f871, #bc8cff, #ff4ecd) 1;
+  border-image-slice: 1;
+  box-shadow: 0 0 22px rgba(180, 140, 255, 0.65), 0 6px 18px rgba(0, 0, 0, 0.5);
+  background:
+    linear-gradient(160deg, #211634, #0a0d1c) padding-box,
+    linear-gradient(135deg, #ff4ecd, #4facfe, #00f5d4, #f9f871, #bc8cff, #ff4ecd) border-box;
+}
+
 .showoff-summary {
   flex: 0 0 auto;
   align-self: center;
