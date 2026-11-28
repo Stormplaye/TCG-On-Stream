@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { paths, rewardConfig, showoffRewardConfig } from '../config.js';
-import { createCustomReward, listCustomRewards } from './helix.js';
+import { createCustomReward, listCustomRewards, updateCustomReward } from './helix.js';
 
 // Create (once) custom channel-points rewards owned by THIS app, or reuse stored ones.
 // Only the app that created a reward can read its redemptions / settle them.
@@ -24,7 +24,13 @@ async function ensureRewardImpl(broadcasterId, { reward, storageFile }) {
   if (existsSync(storageFile)) {
     try {
       const stored = JSON.parse(readFileSync(storageFile, 'utf8'));
-      if (stored?.id) return stored;
+      if (stored?.id) {
+        // Reconcile title/cost/prompt; handles renames e.g. Showoff -> Show Off, Open a Pack -> Open Pack.
+        const updated = await updateCustomReward(broadcasterId, stored.id, reward).catch(() => stored);
+        const result = updated?.data?.[0] ?? stored;
+        saveReward(result, storageFile);
+        return result;
+      }
     } catch {
       // fall through
     }

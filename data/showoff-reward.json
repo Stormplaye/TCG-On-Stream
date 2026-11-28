@@ -6,8 +6,8 @@
   "image": null,
   "background_color": "#FAB3FF",
   "is_enabled": true,
-  "cost": 500,
-  "title": "Showoff",
+  "cost": 20,
+  "title": "Show Off",
   "prompt": "Spend channel points to show your 5 most valuable cards and collection stats!",
   "is_user_input_required": false,
   "max_per_stream_setting": {

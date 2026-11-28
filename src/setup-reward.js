@@ -4,7 +4,7 @@ import { getSelf } from './twitch/helix.js';
 import { ensureReward, ensureShowoffReward } from './twitch/rewards.js';
 
 // Create/reuse custom channel-points rewards for this channel. `npm run setup-reward`
-// Creates: Open a Pack + Showoff.
+// Creates: Open Pack + Show Off.
 async function main() {
   const { broadcasterId: envBroadcaster } = twitchConfig();
   const stored = loadTokens();
@@ -18,7 +18,7 @@ async function main() {
   const reward = await ensureReward(broadcasterId);
   const showoffReward = await ensureShowoffReward(broadcasterId);
   console.log('Pack reward ready:', JSON.stringify(reward, null, 2));
-  console.log('Showoff reward ready:', JSON.stringify(showoffReward, null, 2));
+  console.log('Show Off reward ready:', JSON.stringify(showoffReward, null, 2));
 }
 
 main().catch((err) => {

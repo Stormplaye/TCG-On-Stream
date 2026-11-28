@@ -29,7 +29,7 @@ async function main() {
   const packReward = await ensureReward(broadcasterId);
   const showoffReward = await ensureShowoffReward(broadcasterId);
   log.info(`Pack reward "${packReward.title}" id=${packReward.id} cost=${packReward.cost ?? rewardConfig.cost}`);
-  log.info(`Showoff reward "${showoffReward.title}" id=${showoffReward.id} cost=${showoffReward.cost ?? showoffRewardConfig.cost}`);
+  log.info(`Show Off reward "${showoffReward.title}" id=${showoffReward.id} cost=${showoffReward.cost ?? showoffRewardConfig.cost}`);
 
   // Overlay server
   const overlay = createOverlayServer({
@@ -75,7 +75,7 @@ async function main() {
     sessionId,
   });
 
-  log.info('Listening for Open a Pack + Showoff channel-point redemptions. Press Ctrl+C to stop.');
+  log.info('Listening for Open Pack + Show Off channel-point redemptions. Press Ctrl+C to stop.');
 }
 
 main().catch((err) => {

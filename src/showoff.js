@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import { paths, featureFlags } from './config.js';
 import { getCollectionSummary } from './inventory.js';
 import { appleSlicesForCard } from './cards/value.js';
+import { variantKey } from './cards/variants.js';
 import { updateRedemptionStatus, sendChatMessage } from './twitch/helix.js';
 import { log } from './log.js';
 
@@ -28,7 +29,7 @@ export async function processShowoff(event, opts = {}) {
 
     if (featureFlags.enableChat && !dryRun && effectiveBroadcaster) {
       const top = payload.topFiveCards
-        .map((c, i) => `${i + 1}. ${c.name} (${appleSlicesForCard(c)} slices${c.count > 1 ? ` x${c.count}` : ''})`)
+        .map((c, i) => `${i + 1}. ${c.name} (${variantKey(c)}, ${appleSlicesForCard(c)} slices${c.count > 1 ? ` x${c.count}` : ''})`)
         .join(', ');
       await sendChatMessage({
         broadcasterId: effectiveBroadcaster,

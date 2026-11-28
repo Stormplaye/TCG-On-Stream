@@ -14,6 +14,8 @@ const RARITY_CLASS = {
 function renderPack(evt) {
   headline.textContent = `${evt.user?.name ?? 'Someone'} opened a pack!`;
   cardsEl.innerHTML = '';
+  cardsEl.classList.remove('showoff');
+  clearShowoffSummary();
   evt.cards.forEach((card, i) => {
     const el = document.createElement('div');
     el.className = `card ${RARITY_CLASS[card.rarity] ?? 'common'}${isFoilCard(card) ? ' foil' : ''}${isGhostCard(card) ? ' ghost' : ''}${isMisprintCard(card) ? ' misprint' : ''}`;
@@ -39,6 +41,8 @@ function renderPack(evt) {
   clearTimer = setTimeout(() => {
     headline.textContent = '';
     cardsEl.innerHTML = '';
+    cardsEl.classList.remove('showoff');
+    clearShowoffSummary();
   }, 8000);
 }
 
@@ -47,14 +51,22 @@ function renderShowoff(evt) {
   const topFive = evt.topFiveCards ?? [];
   renderPack({ ...evt, type: 'pack', cards: topFive, user: evt.user });
 
-  headline.textContent = `${name} shows off!`;
+  headline.textContent = `${name} Shows Off!`;
+  cardsEl.classList.add('showoff');
+  clearShowoffSummary();
+
   const summary = document.createElement('div');
   summary.className = 'showoff-summary';
   summary.innerHTML = `
     <div><strong>${Number(evt.totalAppleSlices ?? evt.collectionValueAppleSlices ?? 0)}</strong> apple slices total</div>
     <div><strong>${Number(evt.cardsOpened ?? evt.totalOwned ?? 0)}</strong> cards opened</div>
     <div>${Number(evt.uniqueCards ?? 0)} unique · top ${topFive.length}/5</div>`;
-  cardsEl.insertBefore(summary, cardsEl.firstChild);
+  // Stats above cards, with headline; cards remain centered in #cards.
+  cardsEl.parentNode.insertBefore(summary, cardsEl);
+}
+
+function clearShowoffSummary() {
+  document.querySelectorAll('.showoff-summary').forEach((el) => el.remove());
 }
 
 function escapeHtml(s) {

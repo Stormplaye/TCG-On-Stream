@@ -57,6 +57,20 @@ export async function listCustomRewards(broadcasterId) {
   });
 }
 
+// PATCH /channel_points/custom_rewards  (user token, channel:manage:redemptions; app that created reward)
+export async function updateCustomReward(broadcasterId, rewardId, reward) {
+  return request('PATCH', '/channel_points/custom_rewards', {
+    query: { broadcaster_id: broadcasterId, id: rewardId },
+    body: {
+      title: reward.title,
+      cost: reward.cost,
+      prompt: reward.prompt,
+      is_enabled: true,
+      should_redemptions_skip_request_queue: false,
+    },
+  });
+}
+
 // PATCH /channel_points/custom_rewards/redemptions  status: FULFILLED | CANCELED
 export async function updateRedemptionStatus({ broadcasterId, rewardId, redemptionId, status }) {
   return request('PATCH', '/channel_points/custom_rewards/redemptions', {
