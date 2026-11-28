@@ -110,6 +110,16 @@ html, body {
 .card.epic { border-color: #bc8cff; }
 .card.legendary { border-color: #f2cc60; box-shadow: 0 0 18px rgba(242, 204, 96, 0.6); }
 
+.showoff-summary {
+  flex: 0 0 auto;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.45);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 14px;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+
 /* GHOST variant: invert every color across the ENTIRE card. Stacks with foil. */
 .card.ghost {
   filter: invert(100%); /* includes art, borders, text, rarity, foil overlay */

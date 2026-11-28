@@ -1,11 +1,12 @@
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { twitchConfig, rewardConfig, ports } from './config.js';
+import { twitchConfig, rewardConfig, showoffRewardConfig, ports } from './config.js';
 import { loadTokens } from './twitch/auth.js';
 import { getSelf, createEventSubSubscription } from './twitch/helix.js';
 import { EventSubClient } from './twitch/eventsub.js';
-import { ensureReward } from './twitch/rewards.js';
+import { ensureReward, ensureShowoffReward } from './twitch/rewards.js';
 import { processRedemption } from './redemption.js';
+import { processShowoff } from './showoff.js';
 import { createOverlayServer } from './server.js';
 import { log } from './log.js';
 
@@ -24,9 +25,11 @@ async function main() {
   }
   if (!broadcasterId) throw new Error('Could not determine broadcaster id. Run `npm run auth`.');
 
-  // Create/reuse the "Open a Pack" custom reward owned by this app.
-  const reward = await ensureReward(broadcasterId);
-  log.info(`Using reward "${reward.title}" id=${reward.id} cost=${reward.cost ?? rewardConfig.cost}`);
+  // Create/reuse custom rewards owned by this app.
+  const packReward = await ensureReward(broadcasterId);
+  const showoffReward = await ensureShowoffReward(broadcasterId);
+  log.info(`Pack reward "${packReward.title}" id=${packReward.id} cost=${packReward.cost ?? rewardConfig.cost}`);
+  log.info(`Showoff reward "${showoffReward.title}" id=${showoffReward.id} cost=${showoffReward.cost ?? showoffRewardConfig.cost}`);
 
   // Overlay server
   const overlay = createOverlayServer({
@@ -41,12 +44,22 @@ async function main() {
     onNotification: async (payload) => {
       if (payload.subscription?.type !== REDEMPTION_ADD) return;
       const event = payload.event ?? {};
-      if (reward.id && event.reward?.id !== reward.id) return; // only our reward
-      await processRedemption(event, {
-        broadcasterId,
-        rewardId: reward.id,
-        emit: overlay.broadcast,
-      });
+      const rewardId = event.reward?.id;
+
+      // One subscription for channel-points redemptions; route by reward id. Ignore unrelated rewards.
+      if (rewardId === packReward.id) {
+        await processRedemption(event, {
+          broadcasterId,
+          rewardId: packReward.id,
+          emit: overlay.broadcast,
+        });
+      } else if (rewardId === showoffReward.id) {
+        await processShowoff(event, {
+          broadcasterId,
+          rewardId: showoffReward.id,
+          emit: overlay.broadcast,
+        });
+      }
     },
     onRevocation: async (payload) => {
       log.warn('subscription revoked', JSON.stringify(payload.subscription ?? payload));
@@ -54,14 +67,15 @@ async function main() {
   });
 
   const sessionId = await es.start();
+  // No reward_id filter: receive both Open a Pack + Showoff; route in handler. Unrelated rewards ignored.
   await createEventSubSubscription({
     type: REDEMPTION_ADD,
     version: '1',
-    condition: { broadcaster_user_id: broadcasterId, reward_id: reward.id },
+    condition: { broadcaster_user_id: broadcasterId },
     sessionId,
   });
 
-  log.info('Listening for channel-point redemptions. Press Ctrl+C to stop.');
+  log.info('Listening for Open a Pack + Showoff channel-point redemptions. Press Ctrl+C to stop.');
 }
 
 main().catch((err) => {

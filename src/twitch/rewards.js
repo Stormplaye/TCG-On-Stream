@@ -1,14 +1,29 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { paths, rewardConfig } from '../config.js';
+import { paths, rewardConfig, showoffRewardConfig } from '../config.js';
 import { createCustomReward, listCustomRewards } from './helix.js';
 
-// Create (once) a custom channel-points reward owned by THIS app, or reuse stored one.
+// Create (once) custom channel-points rewards owned by THIS app, or reuse stored ones.
 // Only the app that created a reward can read its redemptions / settle them.
+
 export async function ensureReward(broadcasterId) {
-  if (existsSync(paths.rewardFile)) {
+  return ensureRewardImpl(broadcasterId, {
+    reward: rewardConfig,
+    storageFile: paths.rewardFile,
+  });
+}
+
+export async function ensureShowoffReward(broadcasterId) {
+  return ensureRewardImpl(broadcasterId, {
+    reward: showoffRewardConfig,
+    storageFile: paths.showoffRewardFile,
+  });
+}
+
+async function ensureRewardImpl(broadcasterId, { reward, storageFile }) {
+  if (existsSync(storageFile)) {
     try {
-      const stored = JSON.parse(readFileSync(paths.rewardFile, 'utf8'));
+      const stored = JSON.parse(readFileSync(storageFile, 'utf8'));
       if (stored?.id) return stored;
     } catch {
       // fall through
@@ -16,22 +31,20 @@ export async function ensureReward(broadcasterId) {
   }
 
   const list = await listCustomRewards(broadcasterId).catch(() => ({ data: [] }));
-  const existing = list?.data?.find(
-    (r) => r.title === rewardConfig.title && r.is_manageable !== false
-  );
+  const existing = list?.data?.find((r) => r.title === reward.title && r.is_manageable !== false);
   if (existing) {
-    saveReward(existing);
+    saveReward(existing, storageFile);
     return existing;
   }
 
-  const created = await createCustomReward(broadcasterId, rewardConfig);
-  const reward = created?.data?.[0];
-  if (!reward) throw new Error('Twitch did not return the created reward.');
-  saveReward(reward);
-  return reward;
+  const created = await createCustomReward(broadcasterId, reward);
+  const result = created?.data?.[0];
+  if (!result) throw new Error('Twitch did not return the created reward.');
+  saveReward(result, storageFile);
+  return result;
 }
 
-function saveReward(reward) {
-  mkdirSync(dirname(paths.rewardFile), { recursive: true });
-  writeFileSync(paths.rewardFile, JSON.stringify(reward, null, 2));
+function saveReward(reward, storageFile) {
+  mkdirSync(dirname(storageFile), { recursive: true });
+  writeFileSync(storageFile, JSON.stringify(reward, null, 2));
 }

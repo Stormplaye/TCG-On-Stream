@@ -1,0 +1,35 @@
+{
+  "broadcaster_name": "Matiorasu",
+  "broadcaster_login": "matiorasu",
+  "broadcaster_id": "44381722",
+  "id": "7a1b7323-5113-4b65-b736-d2adb8eaf710",
+  "image": null,
+  "background_color": "#FAB3FF",
+  "is_enabled": true,
+  "cost": 500,
+  "title": "Showoff",
+  "prompt": "Spend channel points to show your 5 most valuable cards and collection stats!",
+  "is_user_input_required": false,
+  "max_per_stream_setting": {
+    "is_enabled": false,
+    "max_per_stream": 0
+  },
+  "max_per_user_per_stream_setting": {
+    "is_enabled": false,
+    "max_per_user_per_stream": 0
+  },
+  "global_cooldown_setting": {
+    "is_enabled": false,
+    "global_cooldown_seconds": 0
+  },
+  "is_paused": false,
+  "is_in_stock": true,
+  "default_image": {
+    "url_1x": "https://static-cdn.jtvnw.net/custom-reward-images/default-1.png",
+    "url_2x": "https://static-cdn.jtvnw.net/custom-reward-images/default-2.png",
+    "url_4x": "https://static-cdn.jtvnw.net/custom-reward-images/default-4.png"
+  },
+  "should_redemptions_skip_request_queue": false,
+  "redemptions_redeemed_current_stream": null,
+  "cooldown_expires_at": null
+}

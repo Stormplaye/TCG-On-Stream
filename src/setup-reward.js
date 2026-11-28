@@ -1,9 +1,10 @@
 import { twitchConfig } from './config.js';
 import { loadTokens } from './twitch/auth.js';
 import { getSelf } from './twitch/helix.js';
-import { ensureReward } from './twitch/rewards.js';
+import { ensureReward, ensureShowoffReward } from './twitch/rewards.js';
 
-// Create/reuse the custom channel-points reward for this channel. `npm run setup-reward`
+// Create/reuse custom channel-points rewards for this channel. `npm run setup-reward`
+// Creates: Open a Pack + Showoff.
 async function main() {
   const { broadcasterId: envBroadcaster } = twitchConfig();
   const stored = loadTokens();
@@ -15,7 +16,9 @@ async function main() {
   if (!broadcasterId) throw new Error('No broadcaster id. Run `npm run auth` first.');
 
   const reward = await ensureReward(broadcasterId);
-  console.log('Reward ready:', JSON.stringify(reward, null, 2));
+  const showoffReward = await ensureShowoffReward(broadcasterId);
+  console.log('Pack reward ready:', JSON.stringify(reward, null, 2));
+  console.log('Showoff reward ready:', JSON.stringify(showoffReward, null, 2));
 }
 
 main().catch((err) => {

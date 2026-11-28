@@ -109,6 +109,40 @@ npm run preview-card -- --id c001 --port 3001
 
 Flags: `--id`, `--name`, `--display-name`, `--type`, `--rarity`, `--set`, `--image`, `--appleSlices`/`--apple-slices`, `--variant`, `--variants`, `--foil`, `--ghost`, `--misprint`, `--all`, `--port`. `--appleSlices` is **base before variant multipliers**; final `appleSlices` prints effect. Not writing `data/inventory.json`.
 
+### Showoff channel-points reward
+
+`npm run setup-reward` creates **two** app-owned rewards. `npm start` subscribes once to `channel.channel_points_custom_reward_redemption.add` **without `reward_id`**, then routes:
+
+- **Open a Pack** (`REWARD_TITLE`, `REWARD_COST`) → `processRedemption()` opens random pack, grants inventory.
+- **Showoff** (`SHOWOFF_REWARD_TITLE`, default `Showoff`, `SHOWOFF_REWARD_COST`, default `500`, `SHOWOFF_REWARD_PROMPT`) → `processShowoff()`. **No pack; no inventory mutation.** Unrelated rewards ignored. `data/showoff-reward.json`; scope `channel:manage:redemptions`; redemption settled `FULFILLED` or `CANCELED` refund. Same idempotency + optional chat. Not a chat command; it's a Twitch channel-points reward.
+
+`npm run setup-reward` creates/reuses both. Showoff redeemer's `event.user_id` reads `getCollectionSummary`. Emits `type: "showoff"` to overlay + chat. Overlay renders **5 most valuable cards** + total + opened. `src/showoff.js`, `topFiveMostValuable()`, `.showoff-summary`.
+
+```json
+{
+  "type": "showoff",
+  "user": { "id": "...", "login": "...", "name": "..." },
+  "topFiveCards": [],
+  "mostValuableCard": null,
+  "totalAppleSlices": 0,
+  "collectionValueAppleSlices": 0,
+  "cardsOpened": 0,
+  "totalOwned": 0,
+  "uniqueCards": 0,
+  "hasCards": false
+}
+```
+
+- **Top five:** `owned` sorted by **per-copy `appleSlices` desc**, tie `acquiredAt` first, then `key`; `count` duplicates don't make a card "more valuable"; `slice(0,5)`. `appleSlices` recomputed. Empty collection → `[]`.
+- **Collection value:** `totalAppleSlices` = `sum(count * appleSlices)`. aliases `collectionValueAppleSlices`,`valueAppleSlices`. Includes foil/ghost/misprint multipliers, duplicates.
+- **Cards opened:** `cardsOpened` total copies; duplicates count. `totalOwned` alias. `uniqueCards`. No inventory changes.
+
+```powershell
+npm run setup-reward
+npm start
+# Twitch redeem "Showoff"
+```
+
 ## How it works
 
 1. **Reward** — `ensureReward()` creates a custom reward `REWARD_TITLE` costing

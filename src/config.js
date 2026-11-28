@@ -49,6 +49,7 @@ export const paths = {
   inventoryFile: `${dataDir}/inventory.json`,
   processedFile: `${dataDir}/processed.json`,
   rewardFile: `${dataDir}/reward.json`,
+  showoffRewardFile: `${dataDir}/showoff-reward.json`,
   cardsFile: str('CARDS_FILE', `${dataDir}/cards.json`),
 };
 
@@ -56,6 +57,12 @@ export const rewardConfig = {
   title: str('REWARD_TITLE', 'Open a Pack'),
   cost: int('REWARD_COST', 1000),
   prompt: str('REWARD_PROMPT', 'Spend channel points to open a random digital pack of cards!'),
+};
+
+export const showoffRewardConfig = {
+  title: str('SHOWOFF_REWARD_TITLE', 'Showoff'),
+  cost: int('SHOWOFF_REWARD_COST', 500),
+  prompt: str('SHOWOFF_REWARD_PROMPT', 'Spend channel points to show your 5 most valuable cards and collection stats!'),
 };
 
 export const packConfig = {

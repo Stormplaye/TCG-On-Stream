@@ -42,6 +42,21 @@ function renderPack(evt) {
   }, 8000);
 }
 
+function renderShowoff(evt) {
+  const name = evt.user?.name ?? evt.user?.login ?? 'Someone';
+  const topFive = evt.topFiveCards ?? [];
+  renderPack({ ...evt, type: 'pack', cards: topFive, user: evt.user });
+
+  headline.textContent = `${name} shows off!`;
+  const summary = document.createElement('div');
+  summary.className = 'showoff-summary';
+  summary.innerHTML = `
+    <div><strong>${Number(evt.totalAppleSlices ?? evt.collectionValueAppleSlices ?? 0)}</strong> apple slices total</div>
+    <div><strong>${Number(evt.cardsOpened ?? evt.totalOwned ?? 0)}</strong> cards opened</div>
+    <div>${Number(evt.uniqueCards ?? 0)} unique · top ${topFive.length}/5</div>`;
+  cardsEl.insertBefore(summary, cardsEl.firstChild);
+}
+
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
@@ -92,6 +107,7 @@ source.onmessage = (e) => {
   try {
     const evt = JSON.parse(e.data);
     if (evt.type === 'pack') renderPack(evt);
+    if (evt.type === 'showoff') renderShowoff(evt);
     if (evt.type === 'error') headline.textContent = `Redemption refunded: ${evt.message}`;
   } catch {
     /* ignore */
