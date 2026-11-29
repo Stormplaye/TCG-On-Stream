@@ -56,7 +56,7 @@ export const paths = {
 export const rewardConfig = {
   title: str('REWARD_TITLE', 'Open Pack'),
   cost: int('REWARD_COST', 500), // Twitch channel-points cost; apple slices are collection value
-  prompt: str('REWARD_PROMPT', 'Spend channel points to open a random digital pack of cards!'),
+  prompt: str('REWARD_PROMPT', 'Open {packSize}-card pack. Collect {cardCount} base cards. Variants can stack: foil, ghost, misprint.'),
 };
 
 export const showoffRewardConfig = {

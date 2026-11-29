@@ -1,23 +1,25 @@
 [
-  { "id": "c001", "name": "Static Spark", "rarity": "common", "set": "Genesis", "type": "Spell", "image": "/art/allart.gif" },
-  { "id": "c002", "name": "Rusty Gear", "rarity": "common", "set": "Genesis", "type": "Artifact", "image": "/art/allart.gif" },
-  { "id": "c003", "name": "Field Mouse", "rarity": "common", "set": "Genesis", "type": "Creature", "image": "/art/allart.gif" },
-  { "id": "c004", "name": "Tide Puddle", "rarity": "common", "set": "Genesis", "type": "Land", "image": "/art/allart.gif" },
-  { "id": "c005", "name": "Copper Scout", "rarity": "common", "set": "Genesis", "type": "Creature", "image": "/art/allart.gif" },
-  { "id": "c006", "name": "Gentle Breeze", "rarity": "common", "set": "Genesis", "type": "Spell", "image": "/art/allart.gif" },
+  { "id": "GENc001", "name": "Static Spark", "rarity": "common", "set": "Genesis", "type": "Spell", "image": "/art/GENc001.png" },
+  { "id": "GENc002", "name": "Tranquil Seas", "rarity": "common", "set": "Genesis", "type": "Spell", "image": "/art/GENc002.png" },
+  { "id": "GENc003", "name": "Abandoned Remembrance", "rarity": "common", "set": "Genesis", "type": "Artifact", "image": "/art/GENc003.png" },
+  { "id": "GENc004", "name": "Mystic Lantern", "rarity": "common", "set": "Genesis", "type": "Artifact", "image": "/art/GENc004.png" },
+  { "id": "GENc005", "name": "Mini Murine", "rarity": "common", "set": "Genesis", "type": "Creature", "image": "/art/GENc005.png" },
+  { "id": "GENc006", "name": "Savannah Sentinel", "rarity": "common", "set": "Genesis", "type": "Creature", "image": "/art/GENc006.png" },
+  
 
-  { "id": "u001", "name": "Silver Runner", "rarity": "uncommon", "set": "Genesis", "type": "Creature", "image": "/art/allart.gif" },
-  { "id": "u002", "name": "Ember Bolt", "rarity": "uncommon", "set": "Genesis", "type": "Spell", "image": "/art/allart.gif" },
-  { "id": "u003", "name": "Moss Warden", "rarity": "uncommon", "set": "Genesis", "type": "Creature", "image": "/art/allart.gif" },
+  { "id": "GENu001", "name": "Burning Skies", "rarity": "uncommon", "set": "Genesis", "type": "Spell", "image": "/art/GENu001.png" },
+  { "id": "GENu002", "name": "Silver Sovereign", "rarity": "uncommon", "set": "Genesis", "type": "Creature", "image": "/art/GENu002.png" },
+  { "id": "GENu003", "name": "Moss Minder", "rarity": "uncommon", "set": "Genesis", "type": "Creature", "image": "/art/GENu003.png" },
 
-  { "id": "r001", "name": "Crystal Sentinel", "rarity": "rare", "set": "Genesis", "type": "Creature", "image": "/art/allart.gif" },
-  { "id": "r002", "name": "Storm Recall", "rarity": "rare", "set": "Genesis", "type": "Spell", "image": "/art/allart.gif" },
+  { "id": "GENr001", "name": "Thundrous Rending", "rarity": "rare", "set": "Genesis", "type": "Spell", "image": "/art/GENr001.png" },
+  { "id": "GENr002", "name": "Forest's Fearsome", "rarity": "rare", "set": "Genesis", "type": "Creature", "image": "/art/GENr002.png" },
 
-  { "id": "e001", "name": "Ancient Forge", "rarity": "epic", "set": "Genesis", "type": "Artifact", "image": "/art/allart.gif" },
-  { "id": "e002", "name": "Lore Eater", "rarity": "epic", "set": "Genesis", "type": "Creature", "image": "/art/allart.gif" },
+  { "id": "GENe001", "name": "Concealed Sanctuary", "rarity": "epic", "set": "Genesis", "type": "Artifact", "image": "/art/GENe001.png" },
+  { "id": "GENe002", "name": "Lore Eater", "rarity": "epic", "set": "Genesis", "type": "Creature", "image": "/art/GENe002.png" },
 
-  { "id": "l001", "name": "Sovereign of Dawn", "rarity": "legendary", "set": "Genesis", "type": "Creature", "image": "/art/allart.gif" },
-  { "id": "l002", "name": "Beginning of the End", "rarity": "legendary", "set": "Genesis", "type": "Spell", "image": "/art/allart.gif" },
+  { "id": "GENl001", "name": "Cosmic Erasure", "rarity": "legendary", "set": "Genesis", "type": "Spell", "image": "/art/GENl001.png" },
+  { "id": "GENl002", "name": "Wise Wanderer", "rarity": "legendary", "set": "Genesis", "type": "Creature", "image": "/art/GENl002.png" },
+  
 
-  { "id": "s001", "name": "Natilas", "rarity": "lore", "set": "Genesis", "type": "Creature", "image": "/art/allart.gif" }
+  { "id": "GENs001", "name": "Natilas", "rarity": "lore", "set": "Genesis", "type": "Creature", "image": "/art/GENs001.png" }
 ]

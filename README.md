@@ -114,7 +114,7 @@ Flags: `--id`, `--name`, `--display-name`, `--type`, `--rarity`, `--set`, `--ima
 
 `npm run setup-reward` creates **two** app-owned rewards. `npm start` subscribes once to `channel.channel_points_custom_reward_redemption.add` **without `reward_id`**, then routes:
 
-- **Open Pack** (`REWARD_TITLE`, default `Open Pack`, `REWARD_COST`, default **500** Twitch channel points) → `processRedemption()` opens random pack, grants inventory.
+- **Open Pack** (`REWARD_TITLE`, default `Open Pack`, `REWARD_COST`, default **500** Twitch channel points). `REWARD_PROMPT` default `Open {packSize}-card pack. Collect {cardCount} base cards. Variants can stack: foil, ghost, misprint.`; `{cardCount}`=`loadCardPool().length`, `{packSize}`=`PACK_SIZE`, Twitch 200-char cap. → `processRedemption()` opens random pack, grants inventory.
 - **Show Off** (`SHOWOFF_REWARD_TITLE`, default **`Show Off`** two words, `SHOWOFF_REWARD_COST`, default **20** Twitch channel points, `SHOWOFF_REWARD_PROMPT`) → `processShowoff()`. **No pack; no inventory mutation.** Unrelated rewards ignored. `data/showoff-reward.json`; scope `channel:manage:redemptions`; redemption settled `FULFILLED` or `CANCELED` refund. Same idempotency + optional chat. Not a chat command; it's a Twitch channel-points reward.
 
 `npm run setup-reward` creates/reuses both. Showoff redeemer's `event.user_id` reads `getCollectionSummary`. Emits `type: "showoff"` to overlay + chat. Overlay renders **5 most valuable cards** + total + opened. `src/showoff.js`, `topFiveMostValuable()`, `.showoff-summary`.

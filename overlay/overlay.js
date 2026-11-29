@@ -42,6 +42,7 @@ function renderPack(evt) {
       <div class="card-type">${typeHtml}</div>
       <div class="card-value">${cardAppleSlices(card)} apple slices</div>`;
     cardsEl.appendChild(el);
+    fitCardName(el.querySelector('.card-name'));
   });
   clearTimeout(clearTimer);
   clearTimer = setTimeout(() => {
@@ -69,6 +70,20 @@ function renderShowoff(evt) {
     <div>${Number(evt.uniqueCards ?? 0)} unique · top ${topFive.length}/5</div>`;
   // Stats above cards, with headline; cards remain centered in #cards.
   cardsEl.parentNode.insertBefore(summary, cardsEl);
+}
+
+// Dynamically shrink card name to fit ONE line; never wrap. Keep readable min size.
+function fitCardName(nameEl, maxPx = 17, minPx = 10) {
+  if (!nameEl) return;
+  nameEl.style.whiteSpace = 'nowrap';
+  let size = maxPx;
+  nameEl.style.fontSize = `${size}px`;
+  // `transform` on misprint chars doesn't affect layout; `scrollWidth` catches no-wrap overflow.
+  while (size > minPx && nameEl.scrollWidth > nameEl.clientWidth + 1) {
+    size -= 0.5;
+    nameEl.style.fontSize = `${size}px`;
+  }
+  nameEl.title = nameEl.textContent ?? '';
 }
 
 function clearShowoffSummary() {

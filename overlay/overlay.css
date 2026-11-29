@@ -74,7 +74,7 @@ html, body {
   flex: 0 0 100px; /* fixed art height so bottom text isn't pushed out */
   height: 100px;
   width: 100%;
-  object-fit: contain; /* never crop art; use cover only for full-bleed art + safe area */
+  object-fit: fill; /* stretch to meet top+bottom art-window borders regardless original size; may distort */
   border-radius: 8px;
   margin: 8px 0;
   background: #0b0b12;
@@ -86,10 +86,15 @@ html, body {
 
 .card-name {
   flex: 0 0 auto;
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
   font-size: 17px;
   font-weight: 800;
   margin: 8px 0;
-  overflow-wrap: anywhere; /* long names wrap inside card, not push bottom out */
+  white-space: nowrap; /* no second line */
+  overflow: hidden; /* only after min readable font; not used for wrapping */
+  line-height: 1.15;
 }
 
 .card-type {
