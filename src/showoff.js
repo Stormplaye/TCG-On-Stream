@@ -3,7 +3,8 @@ import { dirname } from 'node:path';
 import { paths, featureFlags } from './config.js';
 import { getCollectionSummary } from './inventory.js';
 import { appleSlicesForCard } from './cards/value.js';
-import { variantKey } from './cards/variants.js';
+import { variantKey, cardKey } from './cards/variants.js';
+import { loadCardPool } from './cards/pool.js';
 import { updateRedemptionStatus, sendChatMessage } from './twitch/helix.js';
 import { log } from './log.js';
 
@@ -78,7 +79,32 @@ export function buildShowoffPayload(event, _opts = {}) {
     totalOwned: collection.totalOwned ?? collection.cardsOpened ?? 0,
     uniqueCards: collection.uniqueCards ?? 0,
     hasCards: (collection.cardsOpened ?? 0) > 0,
+    // Individual card counter: distinct card instances, including variants + stacks.
+    variantInstancesCollected: countCardInstancesCollected(collection.owned ?? []),
+    variantInstancesPossible: safePoolSize() * ALL_VARIANT_COMBINATIONS.length,
   };
+}
+
+// Foil=1.5x, ghost=2x, misprint=5x; 3 independent variants => 2^3=8 combos/card + normal? 
+// `ALL_VARIANT_COMBINATIONS` below is all 8 including normal. `apply` no. 
+export const ALL_VARIANT_COMBINATIONS = [
+  'normal',
+  'foil',
+  'ghost',
+  'misprint',
+  'foil+ghost',
+  'foil+misprint',
+  'ghost+misprint',
+  'foil+ghost+misprint',
+];
+
+// Distinct cardKey instances owned. Same id only counts separately if full variant set differs.
+export function countCardInstancesCollected(owned) {
+  return new Set((owned ?? []).filter((c) => (c.count ?? 1) > 0).map((c) => cardKey(c))).size;
+}
+
+function safePoolSize() {
+  try { return loadCardPool().length; } catch { return 0; }
 }
 
 export function topFiveMostValuable(cards) {

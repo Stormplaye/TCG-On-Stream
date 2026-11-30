@@ -63,13 +63,13 @@ export async function processRedemption(event, opts = {}) {
     });
 
     if (featureFlags.enableChat && !dryRun && effectiveBroadcaster) {
-      const summary = `${event.user_name ?? userLogin} opened a pack: ${pack
-        .map((c) => `${c.name} (${variantKey(c)}, ${appleSlicesForCard(c)} slices)`)
-        .join(', ')}`;
+      // Abbreviated chat; overlay payload above remains unchanged/full.
+      const top = topCard(pack);
+      const message = `${event.user_name ?? userLogin} opened a pack; top: ${top.name} (${variantKey(top)}, ${appleSlicesForCard(top)} slices).`;
       await sendChatMessage({
         broadcasterId: effectiveBroadcaster,
         senderId: featureFlags.chatSenderId ?? effectiveBroadcaster,
-        message: `🎁 ${summary}`,
+        message,
       }).catch((e) => log.error('chat announce failed', e.message));
     }
 
@@ -87,6 +87,10 @@ export async function processRedemption(event, opts = {}) {
     emit?.({ type: 'error', redemptionId, message: err.message });
     markProcessed(processed, redemptionId); // avoid double-refund on Twitch retry
   }
+}
+
+function topCard(cards) {
+  return [...(cards ?? [])].sort((a, b) => appleSlicesForCard(b) - appleSlicesForCard(a))[0] ?? { name: 'no card', variant: 'normal', appleSlices: 0 };
 }
 
 async function settle(broadcasterId, rewardId, redemptionId, status) {

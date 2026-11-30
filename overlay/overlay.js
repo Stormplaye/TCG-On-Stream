@@ -45,12 +45,22 @@ function renderPack(evt) {
     fitCardName(el.querySelector('.card-name'));
   });
   clearTimeout(clearTimer);
-  clearTimer = setTimeout(() => {
+  const CLEAR_DELAY_MS = 7500;
+  const FADE_MS = 500;
+  clearTimer = setTimeout(() => startFadeOut(FADE_MS), CLEAR_DELAY_MS);
+}
+
+function startFadeOut(fadeMs = 500) {
+  headline.classList.add('fading-out');
+  cardsEl.classList.add('fading-out');
+  document.querySelectorAll('.showoff-summary').forEach((el) => el.classList.add('fading-out'));
+  setTimeout(() => {
     headline.textContent = '';
+    headline.classList.remove('fading-out');
     cardsEl.innerHTML = '';
-    cardsEl.classList.remove('showoff');
+    cardsEl.classList.remove('showoff', 'fading-out');
     clearShowoffSummary();
-  }, 8000);
+  }, fadeMs);
 }
 
 function renderShowoff(evt) {
@@ -65,9 +75,12 @@ function renderShowoff(evt) {
   const summary = document.createElement('div');
   summary.className = 'showoff-summary';
   summary.innerHTML = `
-    <div><strong>${Number(evt.totalAppleSlices ?? evt.collectionValueAppleSlices ?? 0)}</strong> apple slices total</div>
-    <div><strong>${Number(evt.cardsOpened ?? evt.totalOwned ?? 0)}</strong> cards opened</div>
-    <div>${Number(evt.uniqueCards ?? 0)} unique · top ${topFive.length}/5</div>`;
+    <div class="showoff-stats">
+      <div class="stat"><strong>${Number(evt.totalAppleSlices ?? evt.collectionValueAppleSlices ?? 0)}</strong><span>apple slices total</span></div>
+      <div class="stat"><strong>${Number(evt.cardsOpened ?? evt.totalOwned ?? 0)}</strong><span>cards opened</span></div>
+      <div class="stat"><strong>${Number(evt.variantInstancesCollected ?? 0)} / ${Number(evt.variantInstancesPossible ?? 0)}</strong><span>cards collected including variants + stacks</span></div>
+      <div class="stat"><strong>${Number(evt.uniqueCards ?? 0)}</strong><span>unique · top ${topFive.length}/5</span></div>
+    </div>`;
   // Stats above cards, with headline; cards remain centered in #cards.
   cardsEl.parentNode.insertBefore(summary, cardsEl);
 }
@@ -130,13 +143,19 @@ function playLoreSound() {
 }
 
 // Misprint: each character in rarity/name/type is slightly displaced in a random direction.
+// Words stay intact: wrap chars in .misprint-word { white-space: nowrap; }.
 function misprintText(text) {
-  return Array.from(String(text ?? '')).map((ch) => {
-    const angle = Math.random() * Math.PI * 2;
-    const amount = 0.04 + Math.random() * 0.05; // slight, in em
-    const dx = Math.cos(angle) * amount;
-    const dy = Math.sin(angle) * amount;
-    return `<span class="misprint-char" style="--mx:${dx.toFixed(3)}em;--my:${dy.toFixed(3)}em">${escapeHtml(ch)}</span>`;
+  const tokens = String(text ?? '').match(/\s+|[^\s]+/gu) ?? [];
+  return tokens.map((token) => {
+    if (/^\s+$/.test(token)) return escapeHtml(token); // whitespace remains breakable between words
+    const chars = Array.from(token).map((ch) => {
+      const angle = Math.random() * Math.PI * 2;
+      const amount = 0.04 + Math.random() * 0.05; // slight, in em
+      const dx = Math.cos(angle) * amount;
+      const dy = Math.sin(angle) * amount;
+      return `<span class="misprint-char" style="--mx:${dx.toFixed(3)}em;--my:${dy.toFixed(3)}em">${escapeHtml(ch)}</span>`;
+    }).join('');
+    return `<span class="misprint-word">${chars}</span>`;
   }).join('');
 }
 

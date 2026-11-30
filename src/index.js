@@ -7,10 +7,13 @@ import { EventSubClient } from './twitch/eventsub.js';
 import { ensureReward, ensureShowoffReward } from './twitch/rewards.js';
 import { processRedemption } from './redemption.js';
 import { processShowoff } from './showoff.js';
+import { createSerialQueue } from './queue.js';
 import { createOverlayServer } from './server.js';
 import { log } from './log.js';
 
 const REDEMPTION_ADD = 'channel.channel_points_custom_reward_redemption.add';
+const PACK_QUEUE_DISPLAY_MS = 8000; // overlay renderPack clear delay
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 async function main() {
@@ -39,6 +42,9 @@ async function main() {
   await overlay.listen();
   log.info(`Overlay: http://localhost:${ports.overlayPort}/overlay`);
 
+  // Serialize pack openings so concurrent redeems don't interrupt overlay/inventory/chat.
+  const packOpeningQueue = createSerialQueue();
+
   // EventSub over WebSocket
   const es = new EventSubClient({
     onNotification: async (payload) => {
@@ -48,10 +54,14 @@ async function main() {
 
       // One subscription for channel-points redemptions; route by reward id. Ignore unrelated rewards.
       if (rewardId === packReward.id) {
-        await processRedemption(event, {
-          broadcasterId,
-          rewardId: packReward.id,
-          emit: overlay.broadcast,
+        await packOpeningQueue.add(async () => {
+          await processRedemption(event, {
+            broadcasterId,
+            rewardId: packReward.id,
+            emit: overlay.broadcast,
+          });
+          // Keep each pack visible for its full render/clear window before next queued redeem.
+          await delay(PACK_QUEUE_DISPLAY_MS);
         });
       } else if (rewardId === showoffReward.id) {
         await processShowoff(event, {

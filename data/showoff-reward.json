@@ -3,7 +3,11 @@
   "broadcaster_login": "matiorasu",
   "broadcaster_id": "44381722",
   "id": "7a1b7323-5113-4b65-b736-d2adb8eaf710",
-  "image": null,
+  "image": {
+    "url_1x": "https://static-cdn.jtvnw.net/custom-reward-images/44381722/7a1b7323-5113-4b65-b736-d2adb8eaf710/fdf3eb54-cb57-479e-84a8-0b5cae633fa3/custom-1.png",
+    "url_2x": "https://static-cdn.jtvnw.net/custom-reward-images/44381722/7a1b7323-5113-4b65-b736-d2adb8eaf710/fdf3eb54-cb57-479e-84a8-0b5cae633fa3/custom-2.png",
+    "url_4x": "https://static-cdn.jtvnw.net/custom-reward-images/44381722/7a1b7323-5113-4b65-b736-d2adb8eaf710/fdf3eb54-cb57-479e-84a8-0b5cae633fa3/custom-4.png"
+  },
   "background_color": "#FAB3FF",
   "is_enabled": true,
   "cost": 20,

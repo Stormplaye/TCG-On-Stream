@@ -9,14 +9,17 @@ html, body {
 
 #stage {
   width: 100%;
+  height: 100%;
   min-height: 100%;
+  max-height: 100vh;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-end; /* graphics as low in browser window as possible; stats remain above cards */
-  gap: 12px;
-  padding: 16px;
+  justify-content: flex-end; /* low + compact; nothing below viewport */
+  gap: 8px;
+  padding: 10px 12px 0; /* bottom padding 0 so cards aren't pushed below */
+  overflow: hidden;
   font-family: system-ui, sans-serif;
 }
 
@@ -33,12 +36,13 @@ html, body {
 #cards {
   width: 100%;
   flex: 0 0 auto;
+  min-height: 0;
   display: flex;
-  flex-wrap: nowrap; /* was wrap; final card could drop below + clip */
-  gap: 12px;
+  flex-wrap: nowrap; /* one row */
+  gap: 10px;
   justify-content: center; /* cards centered */
   align-items: stretch;
-  padding-bottom: 4px;
+  padding-bottom: 0;
 }
 
 #cards.showoff { justify-content: center; }
@@ -47,7 +51,7 @@ html, body {
   flex: 1 1 0; /* equal widths, shrink together */
   min-width: 0; /* allow shrinking; prevents overflow forcing wrap */
   max-width: 220px;
-  min-height: 240px;
+  min-height: 180px; /* compact; art + rarity + name + type + value fit */
   box-sizing: border-box;
   border-radius: 12px;
   padding: 10px;
@@ -68,11 +72,16 @@ html, body {
   text-transform: uppercase;
   letter-spacing: 1px;
   opacity: 0.8;
+  white-space: normal; /* words may wrap to next line... */
+  overflow-wrap: normal; /* ...but not split inside a word */
+  word-break: keep-all;
+  hyphens: none;
+  line-height: 1.2;
 }
 
 .card-art {
-  flex: 0 0 100px; /* fixed art height so bottom text isn't pushed out */
-  height: 100px;
+  flex: 0 0 84px; /* fixed art height so bottom text isn't pushed out */
+  height: 84px;
   width: 100%;
   object-fit: fill; /* stretch to meet top+bottom art-window borders regardless original size; may distort */
   border-radius: 8px;
@@ -133,15 +142,32 @@ html, body {
   align-self: center;
   width: min(100%, 900px);
   box-sizing: border-box;
-  margin: 0 auto 12px; /* stats above cards, with other text */
+  margin: 0 auto 6px; /* stats above cards, with other text */
   color: #fff;
   background: rgba(0, 0, 0, 0.45);
   border-radius: 10px;
   padding: 10px 12px;
-  font-size: 14px;
+  font-size: 15px;
   text-align: center;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
 }
+
+.showoff-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)); /* two columns; use unused space above cards */
+  gap: 8px 14px;
+  align-items: stretch;
+}
+
+.showoff-stats .stat {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 7px 8px;
+  min-width: 0;
+}
+
+.showoff-stats .stat strong { display: block; font-size: 19px; line-height: 1.15; }
+.showoff-stats .stat span { display: block; opacity: .82; font-size: 13px; margin-top: 3px; overflow-wrap: anywhere; }
 
 /* GHOST variant: invert every color across the ENTIRE card. Stacks with foil. */
 .card.ghost {
@@ -149,6 +175,7 @@ html, body {
 }
 
 /* MISPRINT variant: each character in rarity/name/type slightly displaced randomly. */
+.card.misprint .misprint-word { display: inline-block; white-space: nowrap; }
 .card.misprint .misprint-char {
   display: inline-block;
   white-space: pre; /* preserve spaces */
@@ -189,6 +216,27 @@ html, body {
   50% { background-position: 100% 50%; }
   100% { background-position: 0% 50%; }
 }
+
+/* Short OBS windows: compact stats + cards so nothing falls below bottom. */
+@media (max-height: 520px) {
+  #stage { gap: 6px; padding: 6px 8px 0; }
+  #headline { font-size: 22px; }
+  #cards { gap: 8px; }
+  .card { min-height: 150px; padding: 8px; }
+  .card-art { flex-basis: 64px; height: 64px; margin: 5px 0; }
+  .card-name { font-size: 14px; margin: 4px 0; }
+  .card-type, .card-value { font-size: 11px; }
+  .showoff-summary { padding: 7px 9px; font-size: 13px; margin-bottom: 4px; }
+  .showoff-stats { gap: 5px 8px; }
+  .showoff-stats .stat { padding: 5px 6px; }
+  .showoff-stats .stat strong { font-size: 15px; }
+  .showoff-stats .stat span { font-size: 11px; margin-top: 2px; }
+}
+
+.fading-out { opacity: 0 !important; transition: opacity 500ms ease; }
+#headline { transition: opacity 500ms ease; }
+#cards { transition: opacity 500ms ease; }
+.showoff-summary { transition: opacity 500ms ease; }
 
 @keyframes pop {
   from { transform: scale(0.6) translateY(20px); opacity: 0; }
