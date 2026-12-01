@@ -2,9 +2,9 @@ export const FOIL_VARIANT = 'foil';
 export const GHOST_VARIANT = 'ghost';
 export const MISPRINT_VARIANT = 'misprint';
 
-export const FOIL_VALUE_MULTIPLIER = 1.5;
-export const GHOST_VALUE_MULTIPLIER = 2;
-export const MISPRINT_VALUE_MULTIPLIER = 5;
+export const FOIL_VALUE_MULTIPLIER = 2;
+export const GHOST_VALUE_MULTIPLIER = 8;
+export const MISPRINT_VALUE_MULTIPLIER = 200;
 
 const VARIANT_NAMES = [FOIL_VARIANT, GHOST_VARIANT, MISPRINT_VARIANT];
 

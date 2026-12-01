@@ -85,7 +85,7 @@ export function buildShowoffPayload(event, _opts = {}) {
   };
 }
 
-// Foil=1.5x, ghost=2x, misprint=5x; 3 independent variants => 2^3=8 combos/card + normal? 
+// Foil=2x, ghost=8x, misprint=200x; 3 independent variants => 2^3=8 combos/card + normal? 
 // `ALL_VARIANT_COMBINATIONS` below is all 8 including normal. `apply` no. 
 export const ALL_VARIANT_COMBINATIONS = [
   'normal',

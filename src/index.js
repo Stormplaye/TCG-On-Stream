@@ -13,6 +13,7 @@ import { log } from './log.js';
 
 const REDEMPTION_ADD = 'channel.channel_points_custom_reward_redemption.add';
 const PACK_QUEUE_DISPLAY_MS = 8000; // overlay renderPack clear delay
+const SHOWOFF_QUEUE_DISPLAY_MS = 8000; // same renderPack window + Show Off stats
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -64,10 +65,14 @@ async function main() {
           await delay(PACK_QUEUE_DISPLAY_MS);
         });
       } else if (rewardId === showoffReward.id) {
-        await processShowoff(event, {
-          broadcasterId,
-          rewardId: showoffReward.id,
-          emit: overlay.broadcast,
+        // Same serial queue as packs: Show Off and packs cannot interrupt each other.
+        await packOpeningQueue.add(async () => {
+          await processShowoff(event, {
+            broadcasterId,
+            rewardId: showoffReward.id,
+            emit: overlay.broadcast,
+          });
+          await delay(SHOWOFF_QUEUE_DISPLAY_MS);
         });
       }
     },

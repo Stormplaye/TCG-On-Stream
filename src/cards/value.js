@@ -9,15 +9,15 @@ import {
 
 // Card value, measured in "apple slices".
 // Per-card `appleSlices` (or legacy `apple_slices` / `value`) overrides the rarity default.
-// Variant multipliers stack. foil=1.5x, ghost=2x, misprint=5x. foil+ghost+misprint=15x.
+// Variant multipliers stack. foil=2x, ghost=8x, misprint=200x. foil+ghost+misprint=3200x.
 
 export const DEFAULT_APPLE_SLICES_BY_RARITY = {
-  common: 2,
+  common: 1,
   uncommon: 4,
-  rare: 8, // "and so on": doubles each rarity tier
-  epic: 16,
-  legendary: 32,
-  lore: 64, // rarity above legendary; more valuable than other cards before variants
+  rare: 8,
+  epic: 24,
+  legendary: 74,
+  lore: 168, // rarity above legendary; more valuable than other cards before variants
 };
 
 export function appleSlicesBaseForCard(card) {

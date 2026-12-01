@@ -9,7 +9,7 @@ export const DEFAULT_RARITY_WEIGHTS = {
   rare: 8,
   epic: 1.5,
   legendary: 0.5,
-  lore: 0.05, // exceedingly rare; rarer than legendary. Tune; lore requires a lore pool card.
+  lore: 0.2858617473718539, // exceedingly rare; rarer than legendary. Tuned so P(>=1 lore in 5-card pack)=1/250. Requires a lore pool card.
 };
 
 export const PREMIUM_RARITIES = ['rare', 'epic', 'legendary', 'lore'];
@@ -21,11 +21,14 @@ export const FOIL_EXTRA_RARITY_FALLOFF = 0.5; // extra #N weight *= falloff each
 
 // Ghost variant.
 // No ghost guaranteed. Slightly rarer than exactly-two-foils in a pack. Can stack.
-export const GHOST_RARITY_FACTOR = 0.8; // P(ghost in pack) = P(exactly two foils) * factor
+// PER-SLOT independent — NO one-max-per-pack cap; multiple ghosts per pack possible. Per-card P(ghost) preserved.
+export const GHOST_RARITY_FACTOR = 0.8; // raw scalar = P(exactly two foils) * factor; per-slot p = that / packSize
 
 // Misprint variant.
 // Exceedingly rare. Even rarer than foil+ghost. No guarantee. Can stack with foil/ghost.
-export const MISPRINT_RARITY_FACTOR = 0.01; // P(misprint) = P(foil+ghost) * factor
+// PER-SLOT independent — NO one-max-per-pack cap; multiple misprints per pack possible. Per-card P(misprint) preserved.
+// Tuned so P(>=1 misprint in pack)=1/200 (was 0.01 -> ~1/2364).
+export const MISPRINT_RARITY_FACTOR = 0.11844131531281576; // raw scalar = P(foil+ghost) * factor; per-slot p = that / packSize
 
 // Build one pack. Server-side weighted random draws, no duplicates within a pack
 // when the pool is big enough. Optionally guarantee a premium in the last slot.
@@ -82,17 +85,17 @@ function applyFoil(cards) {
   return cards.map((card, index) => (foilSlots.has(index) ? makeFoil(card) : card));
 }
 
-// No ghost guaranteed. One ghost slot max per pack. Ghost can stack with foil because slot choice is after foil.
+// No ghost guaranteed. PER-SLOT independent ghost — NO one-max cap; multiple ghosts per pack possible.
+// Ghost can stack with foil because slot choice is after foil. Per-card P(ghost) preserved (= ghostPackProbability/size).
 function applyGhost(cards, rarityFactor = GHOST_RARITY_FACTOR) {
   const size = cards.length;
   if (size <= 0) return cards;
-  if (secureRandom() >= ghostPackProbability(size, rarityFactor)) return cards;
-
-  const slot = shuffle(Array.from({ length: size }, (_, i) => i))[0];
-  return cards.map((card, index) => (index === slot ? makeGhost(card) : card));
+  const pSlot = ghostSlotProbability(size, rarityFactor);
+  return cards.map((card) => (secureRandom() < pSlot ? makeGhost(card) : card));
 }
 
-// No misprint guaranteed. One misprint slot max per pack. Applied after foil+ghost; can stack with both.
+// No misprint guaranteed. PER-SLOT independent misprint — NO one-max cap; multiple misprints per pack possible.
+// Applied after foil+ghost; can stack with both. Per-card P(misprint) preserved (= misprintPackProbability/size).
 function applyMisprint(
   cards,
   ghostRarityFactor = GHOST_RARITY_FACTOR,
@@ -100,10 +103,8 @@ function applyMisprint(
 ) {
   const size = cards.length;
   if (size <= 0) return cards;
-  if (secureRandom() >= misprintPackProbability(size, ghostRarityFactor, misprintRarityFactor)) return cards;
-
-  const slot = shuffle(Array.from({ length: size }, (_, i) => i))[0];
-  return cards.map((card, index) => (index === slot ? makeMisprint(card) : card));
+  const pSlot = misprintSlotProbability(size, ghostRarityFactor, misprintRarityFactor);
+  return cards.map((card) => (secureRandom() < pSlot ? makeMisprint(card) : card));
 }
 
 function chooseFoilCount(size) {
@@ -137,9 +138,18 @@ export function exactlyTwoFoilsProbability(size) {
   return two ? two.weight / total : 0;
 }
 
-// P(ghost in pack). Slightly rarer than exactly-two-foils. Never guaranteed.
+// ghostPackProbability: raw tuning scalar = P(exactly-two-foils) * rarityFactor. Never guaranteed.
+// NOTE: with per-slot independent ghost (applyGhost), actual P(>=1 ghost in pack) = ghostSlotProbability... see below;
+// actual P(ghost in pack) is NOT exactly this value anymore; multiple ghosts per pack are possible.
 export function ghostPackProbability(size, rarityFactor = GHOST_RARITY_FACTOR) {
   return exactlyTwoFoilsProbability(size) * rarityFactor;
+}
+
+// Per-slot probability used by applyGhost. Chosen = ghostPackProbability/size to preserve per-card P(ghost).
+// Actual P(>=1 ghost in pack) = 1 - (1 - ghostSlotProbability)^size; multiple ghosts per pack possible.
+export function ghostSlotProbability(size, rarityFactor = GHOST_RARITY_FACTOR) {
+  if (size <= 0) return 0;
+  return ghostPackProbability(size, rarityFactor) / size;
 }
 
 export function expectedFoilCount(size) {
@@ -149,13 +159,16 @@ export function expectedFoilCount(size) {
   return entries.reduce((sum, e) => sum + (1 + e.extra) * e.weight, 0) / total;
 }
 
-// P(foil+ghost). Ghost slot is chosen uniformly after foil; needs at least 2 slots.
+// foilGhostPackProbability: raw tuning scalar (original one-ghost-slot model) = ghostPackProbability * E[k]/size.
+// Per-card P(foil+ghost)=this/size is preserved under per-slot ghost; actual P(>=1 foil+ghost in pack) differs.
 export function foilGhostPackProbability(size, ghostRarityFactor = GHOST_RARITY_FACTOR) {
   if (size <= 1) return 0;
   return ghostPackProbability(size, ghostRarityFactor) * (expectedFoilCount(size) / size);
 }
 
-// P(misprint in pack). Exceedingly rare; rarer than foil+ghost. No guarantee.
+// misprintPackProbability: raw tuning scalar = foilGhostPackProbability * misprintRarityFactor. No guarantee.
+// NOTE: with per-slot independent misprint (applyMisprint), actual P(>=1 misprint in pack) != this value anymore;
+// multiple misprints per pack possible. (Input uses original foil+ghost model; actuals differ slightly.)
 export function misprintPackProbability(
   size,
   ghostRarityFactor = GHOST_RARITY_FACTOR,
@@ -164,7 +177,21 @@ export function misprintPackProbability(
   return foilGhostPackProbability(size, ghostRarityFactor) * misprintRarityFactor;
 }
 
-// P(foil + ghost + misprint all on one card). Possible if P(misprint)>0 and P(foil+ghost)>0.
+// Per-slot probability used by applyMisprint. = misprintPackProbability/size to preserve per-card P(misprint).
+// Actual P(>=1 misprint in pack) = 1 - (1 - misprintSlotProbability)^size; multiple misprints per pack possible.
+export function misprintSlotProbability(
+  size,
+  ghostRarityFactor = GHOST_RARITY_FACTOR,
+  misprintRarityFactor = MISPRINT_RARITY_FACTOR
+) {
+  if (size <= 0) return 0;
+  return misprintPackProbability(size, ghostRarityFactor, misprintRarityFactor) / size;
+}
+
+// foilGhostMisprintPackProbability: legacy formula (one-ghost + one-misprint-slot model).
+// Foil + ghost + misprint on one card remains possible. Under per-slot independent ghost+misprint the actual
+// probability differs; this is no longer exact. Measure actuals via buildPack. (Also note `misprintPackProbability`
+// input still uses `foilGhostPackProbability`, i.e. the pre-change foil+ghost scalar.)
 export function foilGhostMisprintPackProbability(
   size,
   ghostRarityFactor = GHOST_RARITY_FACTOR,
@@ -172,7 +199,6 @@ export function foilGhostMisprintPackProbability(
 ) {
   const pFoilGhost = foilGhostPackProbability(size, ghostRarityFactor);
   const pMisprint = misprintPackProbability(size, ghostRarityFactor, misprintRarityFactor);
-  // Misprint slot must be same slot that has foil+ghost. `applyMisprint` slot is uniform after ghost.
   return (pMisprint * pFoilGhost) / size;
 }
 

@@ -12,7 +12,7 @@ export function loadCardPool() {
   for (const c of cards) {
     if (!c.id || !c.name) throw new Error(`Card missing id/name: ${JSON.stringify(c)}`);
     if (!c.rarity) c.rarity = 'common';
-    c.baseAppleSlices = appleSlicesBaseForCard(c); // pre-foil value; foil = 1.5x final
+    c.baseAppleSlices = appleSlicesBaseForCard(c); // pre-foil value; final appleSlices applies stacked variant multipliers
     c.appleSlices = appleSlicesForCard(c); // canonical final value in apple slices
   }
   return cards;

@@ -51,8 +51,8 @@ It does NOT call Twitch; it verifies pack RNG + inventory and prints emitted eve
 
 `image` is optional. Use `""` (no art), a site-local path like `/art/c001.png` placed in `overlay/art/`, an `http(s)://` URL, or a `data:image/...` URI. Supported types include PNG, JPEG, GIF, WebP, AVIF, SVG.
 
-**Value in apple slices.** `appleSlices` is optional. If present it overrides the rarity default; otherwise values come from `src/cards/value.js`. Defaults: `common` = **2**, `uncommon` = **4**, `rare` = **8**, `epic` = **16**, `legendary` = **32**, **`lore` = 64** (`lore` rarity above legendary; "and so on" = doubles each tier; unknown rarities fall back to `common` = 2). Legacy `apple_slices` / `value` are also read. `rarity` drives pack weighting separately. Defaults (in `src/cards/pack.js`):
-`common 70, uncommon 20, rare 8, epic 1.5, legendary 0.5, lore 0.05`. **`lore` is exceedingly rare; rarer than `legendary`**; requires a `"rarity": "lore"` pool card. `PREMIUM_RARITIES` includes `lore`.
+**Value in apple slices.** `appleSlices` is optional. If present it overrides the rarity default; otherwise values come from `src/cards/value.js`. Defaults: `common` = **1**, `uncommon` = **4**, `rare` = **8**, `epic` = **24**, `legendary` = **74**, **`lore` = 168** (`lore` rarity above legendary; unknown rarities fall back to `common` = 1). Legacy `apple_slices` / `value` are also read. `rarity` drives pack weighting separately. Defaults (in `src/cards/pack.js`):
+`common 70, uncommon 20, rare 8, epic 1.5, legendary 0.5, lore 0.2858617473718539`. **`lore` is exceedingly rare; rarer than `legendary`**; requires a `"rarity": "lore"` pool card. `PREMIUM_RARITIES` includes `lore`.
 Pack size = `PACK_SIZE` (5). `GUARANTEE_PREMIUM=true` upgrades last slot if no premium.
 Randomness is **server-side** `crypto.randomInt`; no duplicates within a pack when pool allows.
 
@@ -62,7 +62,7 @@ Foil is a **variant**, not a separate base card. `src/cards/variants.js` + `src/
 
 - **At least one foil in every pack.** `buildPack(..., { foilGuaranteed: true })` is default. Applied after rarity draws/premium; rarity still works. (If `PACK_SIZE=0`, no pack.)
 - **Additional foil cards beyond the first are incrementally more rare.** Let `k` = foil count. `k>=1`. `extra=k-1`. Weight for `extra=0` is `1`; `extra=n` is `FOIL_EXTRA_BASE_WEIGHT * FOIL_EXTRA_RARITY_FALLOFF^(n-1)` (`0.25`, `0.5` defaults in `src/cards/pack.js`). `k` capped at pack size. Which slots become foil is shuffled.
-- **Value:** foil **multiplies card value by 1.5x**. `appleSlicesForCard()` returns `baseAppleSlices * 1.5`. `appleSlices` on emitted/stored card is final; `baseAppleSlices` preserves pre-foil. A normal `common` = 2 → foil `common` = **3**; `legendary` = 32 → foil `legendary` = **48**.
+- **Value:** foil **multiplies card value by 2x**. `appleSlicesForCard()` returns `baseAppleSlices * 2`. `appleSlices` on emitted/stored card is final; `baseAppleSlices` preserves pre-foil. A normal `common` = 1 → foil `common` = **2**; `legendary` = 74 → foil `legendary` = **148**.
 - **Flair:** `variant: "foil"`, `foil: true`, `baseCardId`, same `id`, same image/rarity/name. Overlay adds `.card.foil`; `::after { inset: 0; }` full-face shiny colorful animated overlay (`overlay/overlay.css`).
 - **Inventory:** variants tracked separately. `cardKey()` => `id` / `id:foil` / `id:ghost` / `id:foil+ghost`. Compact `owned` has one entry per key with `count`, `acquiredAt` first time, `lastAcquiredAt`; `cardCounts`, `cardsById`, `uniqueCards`, totals use key.
 - Raw pool cards can include `"variant": "foil", "foil": true`, but generated foils are created automatically.
@@ -72,21 +72,21 @@ Foil is a **variant**, not a separate base card. `src/cards/variants.js` + `src/
 Ghost is a **separate stackable variant**, not a separate base card. `src/cards/variants.js` + `src/cards/pack.js`:
 
 - **No ghost guaranteed.** Default ghost is applied after foil; `P(ghost in pack) < 1`.
-- **Slightly rarer than getting two foils in a pack.** `P(ghost in pack) = P(exactly two foils in pack) * GHOST_RARITY_FACTOR`, default `GHOST_RARITY_FACTOR = 0.8`. Since it's `< 1`, ghost is slightly rarer than exactly-two-foils. No ghost guaranteed. One ghost slot max per pack. (`applyGhost(..., rarityFactor)` / `opts.ghostRarityFactor`.)
-- **Value:** ghost **multiplies card value by 2x**. `appleSlicesForCard()` returns `baseAppleSlices * (foil ? 1.5 : 1) * (ghost ? 2 : 1)`. **Multipliers stack.**
+- **Slightly rarer than getting two foils in a pack.** per-slot independent: `P(ghost per slot) = P(exactly two foils in pack) * GHOST_RARITY_FACTOR / packSize`, default `GHOST_RARITY_FACTOR = 0.8`. Per-card P(ghost) is preserved; pack `P(≥1 ghost) = 1-(1-pSlot)^packSize`; `ghostPackProbability` returns the raw scalar, `ghostSlotProbability` the per-slot p. No ghost guaranteed. PER-SLOT independent ghost (no one-max-per-pack cap; multiple ghosts per pack possible). (`applyGhost(..., rarityFactor)` / `opts.ghostRarityFactor`.)
+- **Value:** ghost **multiplies card value by 8x**. `appleSlicesForCard()` returns `baseAppleSlices * (foil ? 2 : 1) * (ghost ? 8 : 1)`. **Multipliers stack.**
 - **Foil ghost is possible.** Ghost slot choice happens after foil; a foil card can become ghost. Representation keeps both booleans and array.
 - **Flair:** `variant: "ghost"`, `ghost: true`, `baseCardId`, same id/name/rarity/image. **Colors inverted across entire card** via `.card.ghost { filter: invert(100%); }` in `overlay/overlay.css`. Includes art, borders, text, rarity, foil overlay.
 - **Stackable representation:** `variants: ["foil","ghost"]`, `variant: "foil+ghost"`, `foil: true`, `ghost: true`. `variantKey()` returns `normal`, `foil`, `ghost`, `foil+ghost`.
 - **Inventory key:** `cardKey()` => `id`, `id:foil`, `id:ghost`, `id:foil+ghost`. `cardsById` includes `variants`, `foil`, `ghost`, `appleSlices`. Raw pool `"variant": "ghost"` / `"ghost": true` supported.
-- **Value examples:** normal `common`=2; foil=3; ghost=4; **foil+ghost=6**. `legendary`=32; foil=48; ghost=64; foil+ghost=96.
+- **Value examples:** normal `common`=1; foil=2; ghost=8; **foil+ghost=16**. `legendary`=74; foil=148; ghost=592; foil+ghost=1184.
 
 ### Variant cards — Misprint
 
 Misprint is **third stackable variant**, not a separate base card. `src/cards/variants.js` + `src/cards/pack.js`:
 
 - **No misprint guaranteed.** No minimum.
-- **Exceedingly rare; rarer than foil+ghost.** `P(misprint in pack) = P(foil+ghost in pack) * MISPRINT_RARITY_FACTOR`, default `MISPRINT_RARITY_FACTOR = 0.01`. `< P(foil+ghost)`, `< 1`. One misprint slot max per pack. Applied after foil+ghost. `P(foil+ghost+misprint on one card) > 0` when `P(foil+ghost)>0`, though incredibly unlikely; `foilGhostMisprintPackProbability(size)`. **Foil + misprint + ghost all at once is entirely possible.**
-- **Value:** misprint **multiplies card value by 5x**. `appleSlicesForCard()` returns `baseAppleSlices * (foil ? 1.5 : 1) * (ghost ? 2 : 1) * (misprint ? 5 : 1)`. **Multipliers stack.** foil+ghost+misprint = **15x**. Ghost base=2→foil ghost misprint **30**; legendary=32→foil ghost misprint **480**.
+- **Exceedingly rare; rarer than foil+ghost.** per-slot independent: `P(misprint per slot) = P(foil+ghost scalar) * MISPRINT_RARITY_FACTOR / packSize`, default `MISPRINT_RARITY_FACTOR = 0.11844131531281576`. Per-card P(misprint) preserved; `misprintPackProbability` returns raw scalar, `misprintSlotProbability` per-slot p. Multiple misprints per pack possible (no one-max-per-pack cap). Applied after foil+ghost. `P(foil+ghost+misprint on one card) > 0` when `P(foil+ghost)>0`, though incredibly unlikely; `foilGhostMisprintPackProbability(size)`. **Foil + misprint + ghost all at once is entirely possible.**
+- **Value:** misprint **multiplies card value by 200x**. `appleSlicesForCard()` returns `baseAppleSlices * (foil ? 2 : 1) * (ghost ? 8 : 1) * (misprint ? 200 : 1)`. **Multipliers stack.** foil+ghost+misprint = **3200x**. Ghost base=1→foil ghost misprint **3200**; legendary=74→foil ghost misprint **236800**.
 - **Flair:** `variant: "misprint"`, `misprint: true`, `baseCardId`, same id/name/rarity/image. **Each character in `name`, `type`, and `rarity` is slightly displaced in a random direction** (`overlay/overlay.js` `misprintText`, CSS `.card.misprint .misprint-char { transform: translate(...); }`). Art itself isn't displaced. 
 - **Stackable representation:** `variants` array. `variantKey` returns e.g. `foil+ghost+misprint`. `.card.foil.ghost.misprint`. Inventory `id:foil+ghost+misprint`. Raw pool `"variant": "misprint"` / `"misprint": true` supported.
 - `applyMisprint(..., ghostRarityFactor, misprintRarityFactor)` / `buildPack(..., { misprintRarityFactor })`.
@@ -146,8 +146,8 @@ npm start
 
 ### Lore rarity + sound cue
 
-- **`rarity: "lore"`**, rarity **above legendary**. `DEFAULT_RARITY_WEIGHTS.lore=0.05` vs `legendary=0.5`; no guarantee; still needs a `lore` card in `data/cards.json`. `PREMIUM_RARITIES` includes `lore`; `GUARANTEE_PREMIUM` can upgrade to it. 
-- **Value:** `DEFAULT_APPLE_SLICES_BY_RARITY.lore=64`; more than `legendary=32`; variant multipliers still stack (`appleSlices` base overrides). `.card.lore`.
+- **`rarity: "lore"`**, rarity **above legendary**. `DEFAULT_RARITY_WEIGHTS.lore=0.2858617473718539` vs `legendary=0.5`; no guarantee; still needs a `lore` card in `data/cards.json`. `PREMIUM_RARITIES` includes `lore`; `GUARANTEE_PREMIUM` can upgrade to it. 
+- **Value:** `DEFAULT_APPLE_SLICES_BY_RARITY.lore=168`; more than `legendary=74`; variant multipliers still stack (`appleSlices` base overrides). `.card.lore`.
 - **Border:** distinct **colorful gradient border** `.card.lore { border-image: linear-gradient(...); }`, `padding-box`/`border-box`, shadow. Stacks with foil/ghost/misprint CSS.
 - **Sound cue:** user-provided **`overlay/sounds/lore.mp3`**. `LORE_SOUND_SRC='/sounds/lore.mp3'`; `renderPack` plays **once per render** if any `rarity==="lore"`, including **`npm run preview-card -- --id ... --rarity lore`**. **Same cue real pack + individual preview.** Show Off top-five suppresses sound. 
 - **Supported:** browser/OBS-dependent `.mp3`, `.wav`, `.ogg`, `.oga`, `.webm`, `.m4a`, `.aac`, `.flac`. **`mp3`/`wav` safest.** Server MIME added. To use another filename/extension, place in `overlay/sounds/` and edit `LORE_SOUND_SRC`. Not bundling audio; provide file. Browser autoplay/OBS audio permissions may block `Audio.play()`; `.catch` logs. 
