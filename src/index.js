@@ -1,10 +1,10 @@
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { twitchConfig, rewardConfig, showoffRewardConfig, ports } from './config.js';
+import { twitchConfig, rewardConfig, showoffRewardConfig, setPackConfig, ports } from './config.js';
 import { loadTokens } from './twitch/auth.js';
 import { getSelf, createEventSubSubscription } from './twitch/helix.js';
 import { EventSubClient } from './twitch/eventsub.js';
-import { ensureReward, ensureShowoffReward } from './twitch/rewards.js';
+import { ensureReward, ensureShowoffReward, ensureSetPackReward } from './twitch/rewards.js';
 import { processRedemption } from './redemption.js';
 import { processShowoff } from './showoff.js';
 import { createSerialQueue } from './queue.js';
@@ -32,8 +32,10 @@ async function main() {
   // Create/reuse custom rewards owned by this app.
   const packReward = await ensureReward(broadcasterId);
   const showoffReward = await ensureShowoffReward(broadcasterId);
+  const setPackReward = await ensureSetPackReward(broadcasterId);
   log.info(`Pack reward "${packReward.title}" id=${packReward.id} cost=${packReward.cost ?? rewardConfig.cost}`);
   log.info(`Show Off reward "${showoffReward.title}" id=${showoffReward.id} cost=${showoffReward.cost ?? showoffRewardConfig.cost}`);
+  log.info(`Set Pack reward "${setPackReward.title}" id=${setPackReward.id} set="${setPackConfig.setPrefix}"`);
 
   // Overlay server
   const overlay = createOverlayServer({
@@ -42,6 +44,7 @@ async function main() {
   });
   await overlay.listen();
   log.info(`Overlay: http://localhost:${ports.overlayPort}/overlay`);
+  log.info(`Top Collection leaderboard: http://localhost:${ports.overlayPort}/leaderboard`);
 
   // Serialize pack openings so concurrent redeems don't interrupt overlay/inventory/chat.
   const packOpeningQueue = createSerialQueue();
@@ -62,6 +65,17 @@ async function main() {
             emit: overlay.broadcast,
           });
           // Keep each pack visible for its full render/clear window before next queued redeem.
+          await delay(PACK_QUEUE_DISPLAY_MS);
+        });
+      } else if (rewardId === setPackReward.id) {
+        // Third, separate redeem: same pack rules, restricted to one set (first 3 letters of card id).
+        await packOpeningQueue.add(async () => {
+          await processRedemption(event, {
+            broadcasterId,
+            rewardId: setPackReward.id,
+            emit: overlay.broadcast,
+            setPrefix: setPackConfig.setPrefix,
+          });
           await delay(PACK_QUEUE_DISPLAY_MS);
         });
       } else if (rewardId === showoffReward.id) {

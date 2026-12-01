@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { paths, packConfig, featureFlags } from './config.js';
-import { loadCardPool } from './cards/pool.js';
+import { loadCardPool, filterPoolByPrefix } from './cards/pool.js';
 import { buildPack } from './cards/pack.js';
 import { appleSlicesForCard, packAppleSlices } from './cards/value.js';
 import { variantKey } from './cards/variants.js';
@@ -45,18 +45,26 @@ export async function processRedemption(event, opts = {}) {
 
   try {
     const pool = loadCardPool();
-    const pack = buildPack(pool, packConfig);
-    const user = grantCards(userId, userLogin, pack);
+    // Third redeem ("set pack"): restrict the pool to one set. All regular pack rules
+    // (size, rarity weights, premium guarantee, foil/ghost/misprint, no in-pack duplicates)
+    // apply as normal, just on the filtered pool. `setPrefix` = first 3 letters of card id.
+    const effectivePool = opts.setPrefix ? filterPoolByPrefix(pool, opts.setPrefix) : pool;
+    const pack = buildPack(effectivePool, packConfig);
+    const displayName = event.user_name ?? userLogin;
+    // count a pack only if it actually opened (non-empty; PACK_SIZE=0 grants nothing)
+    const user = grantCards(userId, userLogin, pack, displayName, { packs: pack.length > 0 ? 1 : 0 });
 
     emit?.({
       type: 'pack',
       redemptionId,
-      user: { id: userId, login: userLogin, name: event.user_name ?? userLogin },
+      user: { id: userId, login: userLogin, name: displayName },
       reward: event.reward ?? null,
+      setPrefix: opts.setPrefix ?? null,
       cards: pack,
       packAppleSlices: packAppleSlices(pack),
       totalOwned: user.cardsOpened ?? user.owned?.length ?? 0,
       cardsOpened: user.cardsOpened ?? user.owned?.length ?? 0,
+      packsOpened: user.packsOpened ?? 0,
       totalAppleSlices: user.totalAppleSlices ?? 0,
       uniqueCards: user.uniqueCards ?? 0,
       mostValuableCard: user.mostValuableCard ?? null,

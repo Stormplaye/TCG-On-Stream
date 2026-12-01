@@ -1,8 +1,8 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { paths, rewardConfig, showoffRewardConfig } from '../config.js';
+import { paths, rewardConfig, showoffRewardConfig, setPackRewardConfig, setPackConfig } from '../config.js';
 import { createCustomReward, listCustomRewards, updateCustomReward } from './helix.js';
-import { loadCardPool } from '../cards/pool.js';
+import { loadCardPool, filterPoolByPrefix, normalizeSetPrefix } from '../cards/pool.js';
 import { packConfig } from '../config.js';
 
 // Create (once) custom channel-points rewards owned by THIS app, or reuse stored ones.
@@ -19,6 +19,25 @@ export async function ensureShowoffReward(broadcasterId) {
   return ensureRewardImpl(broadcasterId, {
     reward: showoffRewardConfig,
     storageFile: paths.showoffRewardFile,
+  });
+}
+
+// Third, separate redeem. Opens a pack restricted to one set (first 3 letters of card id).
+// `setPrefix` = which set; change `SET_PACK_PREFIX` manually. Stored in `set-pack-reward.json`.
+export async function ensureSetPackReward(broadcasterId) {
+  const setPrefix = normalizeSetPrefix(setPackConfig.setPrefix);
+  let setCardCount = 0;
+  try {
+    setCardCount = filterPoolByPrefix(loadCardPool(), setPrefix).length;
+  } catch {
+    setCardCount = 0;
+  }
+  return ensureRewardImpl(broadcasterId, {
+    reward: {
+      ...setPackRewardConfig,
+      prompt: formatRewardPrompt(setPackRewardConfig.prompt, { cardCount: setCardCount, set: setPrefix }),
+    },
+    storageFile: paths.setPackRewardFile,
   });
 }
 
@@ -61,18 +80,24 @@ function saveReward(reward, storageFile) {
   writeFileSync(storageFile, JSON.stringify(reward, null, 2));
 }
 
-// Twitch custom reward prompt max 200 chars. {cardCount}=base pool size; {packSize}=PACK_SIZE.
-export function formatRewardPrompt(template) {
-  let cardCount = 0;
-  try {
-    cardCount = loadCardPool().length;
-  } catch {
-    cardCount = 0;
+// Twitch custom reward prompt max 200 chars. {cardCount}=base pool size (or filtered set size);
+// {packSize}=PACK_SIZE; {set}/{prefix}=selected set prefix. `opts.cardCount`/`opts.set` override.
+export function formatRewardPrompt(template, opts = {}) {
+  let cardCount = opts.cardCount;
+  if (cardCount === undefined) {
+    try {
+      cardCount = loadCardPool().length;
+    } catch {
+      cardCount = 0;
+    }
   }
   const packSize = packConfig.size ?? 5;
+  const set = opts.set ?? normalizeSetPrefix(setPackConfig.setPrefix);
   const text = String(template ?? '')
     .replaceAll('{cardCount}', String(cardCount))
     .replaceAll('{packSize}', String(packSize))
-    .replaceAll('{cards}', String(cardCount));
+    .replaceAll('{cards}', String(cardCount))
+    .replaceAll('{set}', String(set))
+    .replaceAll('{prefix}', String(set));
   return text.length <= 200 ? text : text.slice(0, 197) + '...';
 }

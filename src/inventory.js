@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { paths } from './config.js';
+import { paths, packConfig } from './config.js';
 import { appleSlicesForCard } from './cards/value.js';
 import { cardKey, isFoil, isGhost, isMisprint, variantKey, variantsOf } from './cards/variants.js';
 
@@ -22,7 +22,9 @@ function save(data) {
 // Compact inventory: one `owned` entry per unique cardKey (id + exact variant set), with `count`.
 // `acquiredAt` = FIRST time this exact card instance was acquired. Duplicates do not add entries.
 // Variants are separate instances: c001, c001:foil, c001:ghost, c001:foil+ghost.
-export function grantCards(userId, userLogin, cards) {
+// `packsOpened` counts packs granted (`opts.packs`, default 1; 0 grants no pack).
+// `userName` is the Twitch display name; `userLogin` is the lowercase login.
+export function grantCards(userId, userLogin, cards, userName = null, opts = {}) {
   const data = load();
   const user = normalizeUser(data.users[userId], userId, userLogin);
   const acquiredAt = new Date().toISOString();
@@ -34,8 +36,13 @@ export function grantCards(userId, userLogin, cards) {
     lastAcquiredAt: acquiredAt,
   }));
 
+  const packsOpenedBefore = packsOpenedOf(user);
+  const packsGranted = Number.isFinite(opts.packs) && opts.packs >= 0 ? Math.floor(opts.packs) : 1;
+
   // Append raw incoming copies, then recompute compacts. Existing `count` is merged.
   user.owned = [...(user.owned ?? []), ...incoming];
+  user.packsOpened = packsOpenedBefore + packsGranted;
+  if (userName) user.userName = userName;
   recompute(user);
 
   data.users[userId] = minimalUser(user);
@@ -49,15 +56,27 @@ export function getInventory(userId) {
   return recompute(normalizeUser(user, userId, user.userLogin));
 }
 
+// All viewers with recomputed stats (for leaderboards). Single file read.
+export function getAllInventories() {
+  const data = load();
+  return Object.entries(data.users ?? {}).map(([userId, user]) =>
+    recompute(normalizeUser(user, user.userId ?? userId, user.userLogin))
+  );
+}
+
 export function getCollectionSummary(userId) {
   const user = getInventory(userId);
   if (!user) {
     return {
       userId,
       userLogin: null,
+      userName: null,
+      name: null,
+      packsOpened: 0,
       cardsOpened: 0,
       totalOwned: 0,
       uniqueCards: 0,
+      uniqueBaseCards: 0,
       totalAppleSlices: 0,
       mostValuableCard: null,
       cardCounts: {},
@@ -68,9 +87,13 @@ export function getCollectionSummary(userId) {
   return {
     userId: user.userId ?? userId,
     userLogin: user.userLogin ?? null,
+    userName: user.userName ?? null,
+    name: user.userName ?? user.userLogin ?? null,
+    packsOpened: user.packsOpened ?? 0,
     cardsOpened: user.cardsOpened ?? 0,
     totalOwned: user.cardsOpened ?? 0,
     uniqueCards: user.uniqueCards ?? 0,
+    uniqueBaseCards: user.uniqueBaseCards ?? 0,
     totalAppleSlices: user.totalAppleSlices ?? 0,
     mostValuableCard: user.mostValuableCard ?? null,
     cardCounts: user.cardCounts ?? {},
@@ -150,6 +173,7 @@ function recompute(user) {
 
   const cardCounts = {};
   const cardsById = {};
+  const baseCardIds = new Set();
   let totalAppleSlices = 0;
   let cardsOpened = 0;
   let mostValuableCard = null;
@@ -158,6 +182,7 @@ function recompute(user) {
     const key = card.key;
     const count = card.count ?? 1;
     const value = appleSlicesForCard(card);
+    baseCardIds.add(String(card.baseCardId ?? card.id ?? key));
     cardCounts[key] = count;
     cardsOpened += count;
     totalAppleSlices += count * value;
@@ -190,11 +215,36 @@ function recompute(user) {
   user.owned = owned;
   user.cardsOpened = cardsOpened;
   user.totalAppleSlices = totalAppleSlices;
-  user.uniqueCards = owned.length;
+  user.uniqueCards = owned.length; // unique cardKeys (base id + exact variant set)
+  user.uniqueBaseCards = baseCardIds.size; // distinct base cards, variants ignored
   user.cardCounts = cardCounts;
   user.cardsById = cardsById;
   user.mostValuableCard = mostValuableCard;
+  user.packsOpened = packsOpenedOf(user, cardsOpened);
   return user;
+}
+
+// Packs opened for a user. Explicit counter wins; otherwise derive from cards opened
+// (every card comes from a pack of `packConfig.size`, so cardsOpened / packSize ~= packs).
+// `cardsOpenedOverride` lets recompute() use the just-recomputed total.
+export function packsOpenedOf(user, cardsOpenedOverride) {
+  const explicit = user?.packsOpened;
+  if (typeof explicit === 'number' && Number.isFinite(explicit) && explicit >= 0) return Math.floor(explicit);
+  if (typeof explicit === 'string' && explicit.trim() !== '' && Number.isFinite(Number(explicit)) && Number(explicit) >= 0) {
+    return Math.floor(Number(explicit));
+  }
+  const cardsOpened = cardsOpenedOverride ?? user?.cardsOpened ?? countCopies(user?.owned);
+  return derivePacksOpened(cardsOpened, packConfig.size);
+}
+
+export function derivePacksOpened(cardsOpened, packSize) {
+  const cards = Number.isFinite(cardsOpened) ? cardsOpened : 0;
+  const size = Number.isFinite(packSize) && packSize > 0 ? packSize : 1;
+  return Math.round(cards / size);
+}
+
+function countCopies(owned) {
+  return (owned ?? []).reduce((sum, card) => sum + (Number.isFinite(card?.count) && card.count >= 1 ? Math.floor(card.count) : 1), 0);
 }
 
 // What is actually written to inventory.json. Derived fields are not persisted.
@@ -202,7 +252,9 @@ function minimalUser(user) {
   return {
     userId: user.userId,
     userLogin: user.userLogin ?? null,
+    userName: user.userName ?? null,
     owned: user.owned ?? [],
+    packsOpened: user.packsOpened ?? 0,
     cardsOpened: user.cardsOpened ?? 0,
     totalAppleSlices: user.totalAppleSlices ?? 0,
     uniqueCards: user.uniqueCards ?? 0,

@@ -24,11 +24,12 @@ pack-opening animation on an **OBS browser-source overlay**, and marks the redem
 npm install
 cp .env.example .env        # fill in TWITCH_CLIENT_ID / TWITCH_CLIENT_SECRET
 npm run auth                # device-code OAuth; saves data/tokens.json (gitignored)
-npm run setup-reward        # creates/reuses Open Pack + Show Off rewards
+npm run setup-reward        # creates/reuses Open Pack + Show Off + Set Pack rewards
 npm start                   # connect EventSub + start overlay
 ```
 
 - OBS: add a **Browser Source** pointing at `http://localhost:3000/overlay`.
+- OBS **"Top Collection" leaderboard**: add a **Browser Source** pointing at `http://localhost:3000/leaderboard`. See below.
 - Edit your card pool in `data/cards.json` (see schema below).
 - Redeem the reward in chat to test.
 
@@ -112,12 +113,13 @@ Flags: `--id`, `--name`, `--display-name`, `--type`, `--rarity`, `--set`, `--ima
 
 ### Show Off channel-points reward
 
-`npm run setup-reward` creates **two** app-owned rewards. `npm start` subscribes once to `channel.channel_points_custom_reward_redemption.add` **without `reward_id`**, then routes:
+`npm run setup-reward` creates **three** app-owned rewards. `npm start` subscribes once to `channel.channel_points_custom_reward_redemption.add` **without `reward_id`**, then routes:
 
 - **Open Pack** (`REWARD_TITLE`, default `Open Pack`, `REWARD_COST`, default **500** Twitch channel points). `REWARD_PROMPT` default `Open {packSize}-card pack. Collect {cardCount} base cards. Variants can stack: foil, ghost, misprint.`; `{cardCount}`=`loadCardPool().length`, `{packSize}`=`PACK_SIZE`, Twitch 200-char cap. → `processRedemption()` opens random pack, grants inventory.
+- **Set Pack** (third, separate redeem; see below).
 - **Show Off** (`SHOWOFF_REWARD_TITLE`, default **`Show Off`** two words, `SHOWOFF_REWARD_COST`, default **20** Twitch channel points, `SHOWOFF_REWARD_PROMPT`) → `processShowoff()`. **No pack; no inventory mutation.** Unrelated rewards ignored. `data/showoff-reward.json`; scope `channel:manage:redemptions`; redemption settled `FULFILLED` or `CANCELED` refund. Same idempotency + optional chat. Not a chat command; it's a Twitch channel-points reward.
 
-`npm run setup-reward` creates/reuses both. Showoff redeemer's `event.user_id` reads `getCollectionSummary`. Emits `type: "showoff"` to overlay + chat. Overlay renders **5 most valuable cards** + total + opened. `src/showoff.js`, `topFiveMostValuable()`, `.showoff-summary`.
+`npm run setup-reward` creates/reuses all three. Showoff redeemer's `event.user_id` reads `getCollectionSummary`. Emits `type: "showoff"` to overlay + chat. Overlay renders **5 most valuable cards** + total + opened. `src/showoff.js`, `topFiveMostValuable()`, `.showoff-summary`.
 
 ```json
 {
@@ -144,6 +146,23 @@ npm start
 # Twitch redeem "Show Off"
 ```
 
+### Set Pack channel-points reward (third redeem, set-filtered packs)
+
+A **third, separate app-owned reward**. `npm run setup-reward` creates it; `npm start` routes its redemptions separately from Open Pack / Show Off. Redeeming it opens a pack containing **ONLY cards from one chosen set**.
+
+- **Which cards count as "one set"**: the **first three letters of each card's `id`** (e.g. `GENc001` → `GEN`, `GENl001` → `GEN`). It does **not** use the free-form `card.set` field. Cards whose id doesn't start with the selected 3-letter prefix are excluded.
+- **Which set**: set `SET_PACK_PREFIX` manually (first 3 letters; case-insensitive; `GEN`, `gen`, `GENESIS` → `GEN`). Default `GEN`. **Change it in `.env` + restart** (`npm run setup-reward` re-reads it to update the reward prompt + `{cardCount}`). Unknown/empty prefix → no matching cards → pack can't be built → redemption **`CANCELED`/refunded** + `type:"error"`.
+- **Reward**: `SET_REWARD_TITLE` default **`Set Pack`**, `SET_REWARD_COST` default **500**, `SET_REWARD_PROMPT` default `Open {packSize}-card pack with only {set} cards. Collect {cardCount} {set} cards. Variants can stack: foil, ghost, misprint.`. Prompt placeholders `{packSize}`, `{cardCount}` (**cards in the filtered set**), `{set}`/`{prefix}`. Stored `data/set-pack-reward.json`. `src/twitch/rewards.js` `ensureSetPackReward()`.
+- **All regular pack-opening rules apply as normal**, just on the filtered pool: `PACK_SIZE`, rarity weights (`DEFAULT_RARITY_WEIGHTS`), `GUARANTEE_PREMIUM`, **at least one foil per pack** (`foilGuaranteed`), ghost, misprint, apple-slice values, no in-pack duplicate base ids when the filtered pool allows, secure RNG; then `grantCards()` inventory (variants stack; `packsOpened`++; same `type:"pack"` + `type:"leaderboard"` events; same `FULFILLED`/`CANCELED`, idempotency, optional chat). Pool smaller than `PACK_SIZE` allows in-pack repeats. Emitted event adds `setPrefix`.
+- **No pool changes**: card `id` prefixes in `data/cards.json` decide sets; nothing rewrites `card.set`. `src/cards/pool.js` `cardIdPrefix` / `filterPoolByPrefix` / `normalizeSetPrefix` / `ID_PREFIX_LENGTH=3`. `processRedemption(event, { ..., setPrefix })`.
+- `SET_PACK_PREFIX` only affects this reward; normal **Open Pack** still uses the full pool.
+
+```powershell
+npm run setup-reward
+npm start
+# Twitch redeem "Set Pack"; set SET_PACK_PREFIX=GEN (or another 3-letter id prefix) in .env
+```
+
 ### Lore rarity + sound cue
 
 - **`rarity: "lore"`**, rarity **above legendary**. `DEFAULT_RARITY_WEIGHTS.lore=0.2858617473718539` vs `legendary=0.5`; no guarantee; still needs a `lore` card in `data/cards.json`. `PREMIUM_RARITIES` includes `lore`; `GUARANTEE_PREMIUM` can upgrade to it. 
@@ -152,6 +171,28 @@ npm start
 - **Sound cue:** user-provided **`overlay/sounds/lore.mp3`**. `LORE_SOUND_SRC='/sounds/lore.mp3'`; `renderPack` plays **once per render** if any `rarity==="lore"`, including **`npm run preview-card -- --id ... --rarity lore`**. **Same cue real pack + individual preview.** Show Off top-five suppresses sound. 
 - **Supported:** browser/OBS-dependent `.mp3`, `.wav`, `.ogg`, `.oga`, `.webm`, `.m4a`, `.aac`, `.flac`. **`mp3`/`wav` safest.** Server MIME added. To use another filename/extension, place in `overlay/sounds/` and edit `LORE_SOUND_SRC`. Not bundling audio; provide file. Browser autoplay/OBS audio permissions may block `Audio.play()`; `.catch` logs. 
 - `npm run preview-card -- --id c001 --rarity lore`. 
+
+### "Top Collection" leaderboard browser source
+
+A second browser source at **`http://localhost:3000/leaderboard`** (`overlay/leaderboard.html`, transparent background) shows the **top collector**:
+
+- **name** — Twitch display name (`userName`, falls back to `userLogin`);
+- **number of packs opened** (`packsOpened`);
+- **number of unique cards** (`uniqueCards`, variants counted separately, e.g. `c001` vs `c001:foil`);
+- **number of apple slices the collection is worth** (`totalAppleSlices` = `sum(count * appleSlices)` incl. foil/ghost/misprint; aliases `appleSlices`, `collectionValueAppleSlices`).
+
+**Top collector** = highest total apple slices; ties break by unique cards, then packs opened, then name. Set `LEADERBOARD_RANK_BY` to `totalAppleSlices` (default) | `uniqueCards` | `packsOpened`. `LEADERBOARD_TITLE` (default `Top Collection`), `LEADERBOARD_LIMIT` (0 = all users in `users`).
+
+**Updates with each pack opened** (`src/server.js`): after every `type:"pack"` broadcast the server recomputes and pushes `{ type:"leaderboard", ... }` over `/events` **whether the top collector was dethroned or not**. The page re-renders on every update; it also re-fetches on load/reconnect. Fields: `leader`, `users`, `userCount`, `rankBy`, `title`, `generatedAt`, `lastPack`, `previousLeader`, `leaderChanged`, `dethroned`, `dethronedUser`. Independent of the pack-opening overlay; safe to run both sources at once. `preview-card` never mutates inventory (reads only). `npm run simulate` goes through the real `processRedemption`, so it **does** open a pack, increment `packsOpened`, write `data/inventory.json`, and print the emitted `pack` (it runs no server itself; `npm start`'s server broadcasts `leaderboard` for real redemptions) — run it against a scratch `DATA_DIR` to avoid touching real data.
+
+**Packs opened** (`packsOpened`): one per processed pack redemption, per viewer. New inventories track it exactly; existing records without it derive `round(cardsOpened / PACK_SIZE)`. Exposed on `pack` events, `getCollectionSummary`, and the leaderboard.
+
+**JSON APIs:** `GET /leaderboard.json` and `GET /api/leaderboard` return `{ title, rankBy, generatedAt, userCount, leader, users }`. `src/leaderboard.js` `getLeaderboard()`; `src/inventory.js` `getAllInventories()`. 
+
+```powershell
+npm start
+# OBS browser source -> http://localhost:3000/leaderboard
+```
 
 ## How it works
 
@@ -173,6 +214,7 @@ npm start
 
 - `cardKey = id` for normal; `id:foil`, `id:ghost`, `id:foil+ghost` for variants. **Duplicate means same `id` AND same full sorted variant set.** Foil normal aren't duplicates; foil vs foil+ghost aren't duplicates.
 - `count` = number of copies opened. `cardsOpened` = total copies. `uniqueCards` = number of `owned` entries.
+- `packsOpened` = number of packs opened (one per processed pack redemption); existing records derive `round(cardsOpened / PACK_SIZE)`. `userName` = Twitch display name (falls back to `userLogin`).
 - `acquiredAt` = **first time that exact card instance was acquired**; it is not overwritten on re-acquire. `lastAcquiredAt` = most recent re-acquire.
 - `appleSlices` = value per copy; `totalAppleSlices` = `count * appleSlices`. `mostValuableCard` points to highest per-copy `appleSlices`, tie -> earliest `acquiredAt`.
 - `cardsById` / `cardCounts` are derived in `getInventory` / `getCollectionSummary`, not duplicated in JSON. `owned` keeps a compact card snapshot + count.
@@ -199,12 +241,14 @@ src/twitch/rewards.js    ensureReward()
 src/cards/{pool,pack,rng,value}.js card pool, pack builder, secure RNG, apple-slice values
 src/inventory.js         per-viewer JSON inventory
 src/redemption.js        core handler (idempotent, fulfill/refund)
-src/server.js            overlay HTTP + SSE
+src/server.js            overlay HTTP + SSE + /leaderboard routes
+src/leaderboard.js       "Top Collection" leaderboard (getLeaderboard)
 src/index.js             main
 src/auth-cli.js          device-code OAuth CLI
 src/setup-reward.js      reward creation CLI
 src/simulate.js          offline test
 overlay/                 OBS browser-source overlay
+overlay/leaderboard.*    "Top Collection" leaderboard browser source (/leaderboard)
 data/cards.json          card pool
 ```
 

@@ -1,6 +1,7 @@
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join, normalize, extname } from 'node:path';
+import { getLeaderboard } from './leaderboard.js';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -27,11 +28,15 @@ const MIME = {
 
 // Local HTTP server for an OBS browser-source overlay + Server-Sent Events stream.
 //   GET /overlay        -> overlay page
-//   GET /events         -> SSE stream of pack-opened events
+//   GET /leaderboard    -> "Top Collection" leaderboard page (OBS browser source)
+//   GET /leaderboard.json -> leaderboard JSON
+//   GET /api/leaderboard  -> leaderboard JSON (alias)
+//   GET /events         -> SSE stream of pack-opened + leaderboard events
 //   GET /health         -> { ok: true }
 export function createOverlayServer({ port = 3000, overlayDir }) {
   const clients = new Set();
   let lastBroadcast = null;
+  let lastLeaderboard = null;
 
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
@@ -40,6 +45,19 @@ export function createOverlayServer({ port = 3000, overlayDir }) {
     if (pathname === '/health') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+
+    // "Top Collection" leaderboard JSON (recomputed from inventory on every request)
+    if (pathname === '/leaderboard.json' || pathname === '/api/leaderboard') {
+      try {
+        const body = getLeaderboard();
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache' });
+        res.end(JSON.stringify(body));
+      } catch (err) {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: err.message }));
+      }
       return;
     }
 
@@ -58,6 +76,7 @@ export function createOverlayServer({ port = 3000, overlayDir }) {
 
     // static overlay files
     let filePath = pathname === '/overlay' || pathname === '/' ? '/index.html' : pathname;
+    if (pathname === '/leaderboard' || pathname === '/leaderboard/') filePath = '/leaderboard.html';
     const safe = normalize(filePath).replace(/^([/\\])+/, '');
     const full = join(overlayDir, safe);
     if (!full.startsWith(normalize(overlayDir))) {
@@ -73,14 +92,54 @@ export function createOverlayServer({ port = 3000, overlayDir }) {
     }
   });
 
+  const send = (obj) => {
+    const data = `data: ${JSON.stringify(obj)}\n\n`;
+    for (const c of clients) c.write(data);
+  };
+
+  // Recompute + push the "Top Collection" leaderboard. Fires on EVERY pack opened,
+  // whether or not the top collector changed (dethroned) or not.
+  const broadcastLeaderboard = (trigger) => {
+    let next;
+    try {
+      next = getLeaderboard();
+    } catch {
+      return; // never break pack broadcasting because leaderboard recompute failed
+    }
+    const previousLeader = lastLeaderboard?.leader ?? null;
+    const previousLeaderId = previousLeader?.userId ?? null;
+    const leaderId = next.leader?.userId ?? null;
+    const leaderChanged = previousLeaderId !== leaderId;
+    lastLeaderboard = next;
+    send({
+      type: 'leaderboard',
+      ...next,
+      // What just happened; leaderboard still refreshes regardless of dethroned or not.
+      lastPack: trigger
+        ? {
+            user: trigger.user ?? null,
+            redemptionId: trigger.redemptionId ?? null,
+            packAppleSlices: trigger.packAppleSlices ?? 0,
+            cardsOpened: trigger.cardsOpened ?? trigger.totalOwned ?? 0,
+            packsOpened: trigger.packsOpened ?? 0,
+          }
+        : null,
+      previousLeader,
+      leaderChanged,
+      dethroned: leaderChanged && previousLeader != null, // a previous top collector lost #1
+      dethronedUser: leaderChanged && previousLeader != null ? previousLeader : null,
+    });
+  };
+
   return {
     server,
     listen: () => new Promise((resolve) => server.listen(port, resolve)),
     broadcast: (obj) => {
       lastBroadcast = obj;
-      const data = `data: ${JSON.stringify(obj)}\n\n`;
-      for (const c of clients) c.write(data);
+      send(obj);
+      if (obj?.type === 'pack') broadcastLeaderboard(obj); // update leaderboard with each pack opened
     },
+    broadcastLeaderboard,
     close: () => new Promise((resolve) => server.close(resolve)),
   };
 }

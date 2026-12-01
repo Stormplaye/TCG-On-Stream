@@ -50,6 +50,7 @@ export const paths = {
   processedFile: `${dataDir}/processed.json`,
   rewardFile: `${dataDir}/reward.json`,
   showoffRewardFile: `${dataDir}/showoff-reward.json`,
+  setPackRewardFile: `${dataDir}/set-pack-reward.json`,
   cardsFile: str('CARDS_FILE', `${dataDir}/cards.json`),
 };
 
@@ -65,6 +66,19 @@ export const showoffRewardConfig = {
   prompt: str('SHOWOFF_REWARD_PROMPT', 'Spend channel points to show your 5 most valuable cards and collection stats!'),
 };
 
+// Third, separate redeem: open a pack containing ONLY cards from one set.
+// Set is identified by the first 3 letters of each card id (e.g. GENc001 -> 'GEN'), NOT card.set.
+// Change `setPackPrefix` manually to switch which set; restart after editing .env.
+export const setPackRewardConfig = {
+  title: str('SET_REWARD_TITLE', 'Set Pack'),
+  cost: int('SET_REWARD_COST', 500),
+  prompt: str('SET_REWARD_PROMPT', 'Open {packSize}-card pack with only {set} cards. Collect {cardCount} {set} cards. Variants can stack: foil, ghost, misprint.'),
+};
+export const setPackConfig = {
+  // first 3 letters of card id selecting the set; e.g. GEN. Change manually.
+  setPrefix: str('SET_PACK_PREFIX', 'GEN'),
+};
+
 export const packConfig = {
   size: int('PACK_SIZE', 5),
   guaranteePremium: bool('GUARANTEE_PREMIUM', false),
@@ -77,4 +91,12 @@ export const featureFlags = {
 
 export const ports = {
   overlayPort: int('PORT', 3000),
+};
+
+// "Top Collection" leaderboard browser source (http://localhost:PORT/leaderboard).
+export const leaderboardConfig = {
+  title: str('LEADERBOARD_TITLE', 'Top Collection'),
+  // Which stat crowns the top collector: totalAppleSlices | uniqueCards | packsOpened.
+  rankBy: str('LEADERBOARD_RANK_BY', 'totalAppleSlices'),
+  limit: int('LEADERBOARD_LIMIT', 0), // 0 = include everyone in `users`; `leader` always #1
 };
