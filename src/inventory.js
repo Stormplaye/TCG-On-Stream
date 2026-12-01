@@ -1,8 +1,8 @@
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { paths, packConfig } from './config.js';
-import { appleSlicesForCard } from './cards/value.js';
-import { cardKey, isFoil, isGhost, isMisprint, variantKey, variantsOf } from './cards/variants.js';
+import { appleSlicesForCard, appleSlicesBaseForCard } from './cards/value.js';
+import { cardKey, isFoil, isGhost, isMisprint, normalizeCardKey, variantKey, variantsOf } from './cards/variants.js';
 
 function load() {
   if (!existsSync(paths.inventoryFile)) return { users: {} };
@@ -13,9 +13,12 @@ function load() {
   }
 }
 
+// Atomic write: serialize to a temp file, then rename over the target.
 function save(data) {
   mkdirSync(dirname(paths.inventoryFile), { recursive: true });
-  writeFileSync(paths.inventoryFile, JSON.stringify(data, null, 2));
+  const tmp = `${paths.inventoryFile}.tmp`;
+  writeFileSync(tmp, JSON.stringify(data, null, 2));
+  renameSync(tmp, paths.inventoryFile);
 }
 
 // Grant cards to a viewer, keyed by Twitch user id. Returns updated user record.
@@ -31,7 +34,8 @@ export function grantCards(userId, userLogin, cards, userName = null, opts = {})
 
   const incoming = (cards ?? []).map((card) => ({
     ...card,
-    appleSlices: appleSlicesForCard(card),
+    appleSlices: appleSlicesForCard(card), // canonical final value...
+    baseAppleSlices: appleSlicesBaseForCard(card), // ...and pre-variant base; recompute stays idempotent
     acquiredAt, // recompute() keeps earliest acquiredAt; lastAcquiredAt updated on re-acquire
     lastAcquiredAt: acquiredAt,
   }));
@@ -48,6 +52,110 @@ export function grantCards(userId, userLogin, cards, userName = null, opts = {})
   data.users[userId] = minimalUser(user);
   save(data);
   return user;
+}
+
+// Thrown when a trade can't be executed (unknown user, insufficient copies, self-trade, ...).
+export class TradeError extends Error {
+  constructor(message, code = 'trade-error') {
+    super(message);
+    this.name = 'TradeError';
+    this.code = code;
+  }
+}
+
+// Atomic two-party card swap. Everything is validated BEFORE anything is mutated;
+// the inventory file is written once. Card counts are conserved (aGives move to B,
+// bGives move to A); nothing is created or destroyed. `packsOpened` is untouched.
+//   userAId/userBId: distinct Twitch user ids; both must have inventory records.
+//   aGives / bGives: arrays of { key, count } (cardKey; case/variant-order insensitive).
+// Throws TradeError on any problem; file is left untouched.
+export function swapCards(userAId, userBId, aGives, bGives, opts = {}) {
+  if (userAId === userBId) throw new TradeError('cannot trade with yourself', 'self-trade');
+  const data = load();
+  const users = data.users ?? {};
+  const rawA = users[userAId];
+  const rawB = users[userBId];
+  if (!rawA) throw new TradeError(`unknown user ${userAId}`, 'unknown-user');
+  if (!rawB) throw new TradeError(`unknown user ${userBId}`, 'unknown-user');
+
+  const a = recompute(normalizeUser(rawA, userAId, rawA.userLogin)); // canonicalize + settle packsOpened first
+  const b = recompute(normalizeUser(rawB, userBId, rawB.userLogin));
+  const packsA = a.packsOpened;
+  const packsB = b.packsOpened;
+  const now = (opts.now ? new Date(opts.now) : new Date()).toISOString();
+
+  // Validate + extract from both sides BEFORE mutating either.
+  const incomingForA = extractCards(b, bGives, b.userName ?? b.userLogin ?? userBId, now); // B -> A
+  const incomingForB = extractCards(a, aGives, a.userName ?? a.userLogin ?? userAId, now); // A -> B
+  // `extractCards` removed copies in-memory; now add incoming on the other side.
+  a.owned.push(...incomingForA);
+  b.owned.push(...incomingForB);
+
+  recompute(a);
+  recompute(b);
+  a.packsOpened = packsA; // trading never changes lifetime packs opened
+  b.packsOpened = packsB;
+
+  data.users[userAId] = minimalUser(a);
+  data.users[userBId] = minimalUser(b);
+  save(data);
+  return { a, b };
+}
+
+// Find an owned entry by normalized card key (case-insensitive; variant order insensitive).
+export function findOwnedByKey(user, key) {
+  const want = normalizeCardKey(key);
+  if (!want) return null;
+  return (user?.owned ?? []).find((o) => normalizeCardKey(o.key ?? cardKey(o)) === want) ?? null;
+}
+
+// Remove `count` copies of each `{key, count}` from `user.owned` (in memory) and
+// return raw incoming copies for the other side. Validates totals BEFORE removing.
+function extractCards(user, gives, ownerLabel, now) {
+  const merged = mergeGives(gives);
+  // validate every key first (nothing removed if any check fails)
+  for (const { key, count } of merged) {
+    const entry = findOwnedByKey(user, key);
+    const have = entry?.count ?? 0;
+    if (!entry) throw new TradeError(`${ownerLabel} does not own ${key}`, 'not-owned');
+    if (have < count) throw new TradeError(`${ownerLabel} owns only ${have}x ${entry.key}, needs ${count}`, 'insufficient');
+  }
+  const incoming = [];
+  for (const { key, count } of merged) {
+    const entry = findOwnedByKey(user, key);
+    incoming.push(buildIncoming(entry, count, now));
+    entry.count -= count;
+  }
+  user.owned = user.owned.filter((o) => (o.count ?? 1) > 0);
+  return incoming;
+}
+
+function mergeGives(gives) {
+  const map = new Map();
+  for (const g of gives ?? []) {
+    const key = normalizeCardKey(g?.key);
+    if (!key) throw new TradeError('empty card key in trade', 'bad-key');
+    const count = positiveInt(g?.count ?? 1, 1);
+    map.set(key, (map.get(key) ?? 0) + count);
+  }
+  return [...map.entries()].map(([key, count]) => ({ key, count }));
+}
+
+// Raw copy for the recipient: preserve card data; reset acquisition timestamps; drop counting fields.
+function buildIncoming(entry, count, now) {
+  const raw = { ...entry };
+  delete raw.count;
+  delete raw.quantity;
+  delete raw.totalAppleSlices;
+  delete raw.firstOpenedAt;
+  delete raw.lastOpenedAt;
+  delete raw.firstAcquiredAt;
+  delete raw.lastAcquiredAt;
+  delete raw.acquiredAt;
+  raw.count = count;
+  raw.acquiredAt = now; // recipient acquired this instance now (merged with any earlier acquisition)
+  raw.lastAcquiredAt = now;
+  return raw;
 }
 
 export function getInventory(userId) {
@@ -141,7 +249,7 @@ function recompute(user) {
         ghost: isGhost(card),
         misprint: isMisprint(card),
         appleSlices: value,
-        baseAppleSlices: card.baseAppleSlices ?? null,
+        baseAppleSlices: appleSlicesBaseForCard(card), // pre-variant base; recompute stays idempotent
         count: 0,
         acquiredAt,
         lastAcquiredAt,
@@ -158,7 +266,7 @@ function recompute(user) {
     g.foil = isFoil(card);
     g.ghost = isGhost(card);
     g.misprint = isMisprint(card);
-    if (card.baseAppleSlices !== undefined) g.baseAppleSlices = card.baseAppleSlices;
+    g.baseAppleSlices = appleSlicesBaseForCard(card);
     g.acquiredAt = earliest(g.acquiredAt, acquiredAt);
     g.lastAcquiredAt = latest(g.lastAcquiredAt, lastAcquiredAt);
   }

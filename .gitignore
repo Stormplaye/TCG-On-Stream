@@ -3,5 +3,6 @@ node_modules/
 data/tokens.json
 data/inventory.json
 data/processed.json
+data/trades.json
 data/reward.json
 data/*.tmp

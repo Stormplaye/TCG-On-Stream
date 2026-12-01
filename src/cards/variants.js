@@ -85,3 +85,15 @@ export function cardKey(card) {
   const key = variantKey(card);
   return key === 'normal' ? id : `${id}:${key}`;
 }
+
+// Normalize a user-typed or stored key for case-insensitive matching.
+// 'C001' -> 'c001'; 'c001:GHOST+FOIL' -> 'c001:foil+ghost'; 'c001:normal' -> 'c001'.
+export function normalizeCardKey(key) {
+  const raw = String(key ?? '').trim();
+  if (!raw) return '';
+  const idx = raw.indexOf(':');
+  const id = (idx >= 0 ? raw.slice(0, idx) : raw).trim();
+  const variant = idx >= 0 ? raw.slice(idx + 1) : '';
+  if (!id) return '';
+  return cardKey({ id, variant }).toLowerCase();
+}

@@ -12,7 +12,7 @@
   "is_enabled": true,
   "cost": 500,
   "title": "Set Pack",
-  "prompt": "Open 5-card pack with only GUN cards. Collect 1 GUN cards. Variants can stack: foil, ghost, misprint.",
+  "prompt": "Open 5-card pack with only GEN cards. Collect 16 GEN cards. Variants can stack: foil, ghost, misprint.",
   "is_user_input_required": false,
   "max_per_stream_setting": {
     "is_enabled": false,

@@ -37,7 +37,9 @@ export function twitchConfig() {
   };
 }
 
-export const scopes = str('TWITCH_SCOPES', 'channel:manage:redemptions user:write:chat')
+// `user:read:chat` is needed to read Twitch chat for `!trade` commands (channel.chat.message);
+// `user:write:chat` is needed to announce trades when ENABLE_CHAT=true.
+export const scopes = str('TWITCH_SCOPES', 'channel:manage:redemptions user:write:chat user:read:chat')
   .split(/\s+/)
   .filter(Boolean);
 
@@ -48,6 +50,7 @@ export const paths = {
   tokensFile: `${dataDir}/tokens.json`,
   inventoryFile: `${dataDir}/inventory.json`,
   processedFile: `${dataDir}/processed.json`,
+  tradesFile: `${dataDir}/trades.json`,
   rewardFile: `${dataDir}/reward.json`,
   showoffRewardFile: `${dataDir}/showoff-reward.json`,
   setPackRewardFile: `${dataDir}/set-pack-reward.json`,
@@ -87,6 +90,16 @@ export const packConfig = {
 export const featureFlags = {
   enableChat: bool('ENABLE_CHAT', true),
   chatSenderId: str('CHAT_SENDER_ID', undefined),
+};
+
+// Peer-to-peer card trading between viewers (chat-command driven).
+// See src/trade.js. `!trade` commands listened for on Twitch chat
+// (channel.chat.message EventSub; needs `user:read:chat` scope).
+export const tradeConfig = {
+  enabled: bool('TRADE_ENABLED', true),
+  command: str('TRADE_COMMAND', '!trade'),
+  offerTtlMs: int('TRADE_OFFER_TTL_MS', 300_000), // pending-offer expiry; re-checked on accept
+  announceChat: bool('TRADE_ANNOUNCE_CHAT', true), // public chat announcements (also needs ENABLE_CHAT)
 };
 
 export const ports = {

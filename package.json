@@ -10,6 +10,8 @@
     "setup-reward": "node src/setup-reward.js",
     "start": "node src/index.js",
     "simulate": "node src/simulate.js",
+    "simulate-trade": "node src/simulate-trade.js",
+    "trade": "node src/trade-cli.js",
     "preview-card": "node src/preview-card.js",
     "test": "node --test"
   },

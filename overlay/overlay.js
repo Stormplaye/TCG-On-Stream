@@ -142,6 +142,16 @@ function playLoreSound() {
   }
 }
 
+// Peer-to-peer trade: show the two swapped cards + who traded with whom.
+function renderTrade(evt) {
+  const a = evt.proposer?.name ?? evt.proposer?.login ?? 'Someone';
+  const b = evt.target?.name ?? evt.target?.login ?? 'someone';
+  const gave = evt.proposerGave?.card ? [evt.proposerGave.card] : [];
+  const got = evt.targetGave?.card ? [evt.targetGave.card] : [];
+  renderPack({ ...evt, type: 'pack', cards: [...gave, ...got], user: { name: `${a} ↔ ${b}` }, soundSuppress: true });
+  headline.textContent = `${a} traded with ${b}!`; // renderPack sets headline first; override
+}
+
 // Misprint: each character in rarity/name/type is slightly displaced in a random direction.
 // Words stay intact: wrap chars in .misprint-word { white-space: nowrap; }.
 function misprintText(text) {
@@ -176,6 +186,7 @@ source.onmessage = (e) => {
     const evt = JSON.parse(e.data);
     if (evt.type === 'pack') renderPack(evt);
     if (evt.type === 'showoff') renderShowoff(evt);
+    if (evt.type === 'trade') renderTrade(evt);
     if (evt.type === 'error') headline.textContent = `Redemption refunded: ${evt.message}`;
   } catch {
     /* ignore */

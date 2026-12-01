@@ -163,6 +163,45 @@ npm start
 # Twitch redeem "Set Pack"; set SET_PACK_PREFIX=GEN (or another 3-letter id prefix) in .env
 ```
 
+### Card trading (peer-to-peer, mutual consent)
+
+Viewers can **trade cards with each other** over Twitch chat. Trading is strictly
+**non-monetary** (no channel-point or currency exchange; cards are conserved), requires
+**mutual consent**, and is processed on the **same serial queue** as pack openings so
+inventory can't be mutated concurrently.
+
+- **Chat commands** (prefix `TRADE_COMMAND`, default `!trade`; `@` on usernames optional;
+  matching case-insensitive). Requires the **`user:read:chat`** scope (re-run `npm run auth`)
+  - app subscribes to Twitch **`channel.chat.message`** EventSub; announcements need
+  `ENABLE_CHAT` + `user:write:chat`. `TRADE_ENABLED=true` (kill switch), `TRADE_ANNOUNCE_CHAT=true`.
+- **Card references** can be the inventory `cardKey` **or the card NAME**. Keys: `c001`, `c001:foil`, `c001:ghost`,
+  `c001:misprint`, `c001:foil+ghost`, `c001:foil+ghost+misprint`, ... (variant order/case insensitive; exact variant
+  must match - you can't trade a foil you don't own). Names: `Static Spark`, `Static Spark:foil`, ... (name
+  case-insensitive, whitespace-collapsed; optional variant suffix; **id key wins** if a name collides with a key;
+  **ambiguous names** matching >1 owned card are rejected with the matching keys listed). Names with spaces
+  work in chat (`!trade @bob Static Spark for Ember Wisp`). Optional copy count `*N`, e.g. `c001*2`, `Static Spark*2`.
+  `src/trade.js` `resolveCardReference()`.
+- **Flow**: `!trade @user GIVE for WANT` -> pending offer (nothing moves; sep. aliases `->`,`=>`,`swap`;
+  `!trade offer ...`; re-offering to the same user replaces your pending one). Target:
+  `!trade accept @user` / `!trade decline @user`. Proposer: `!trade cancel @user`. `!trade list`.
+  `!trade help`. Pending offers expire after `TRADE_OFFER_TTL_MS` (default 300000 = 5 min).
+- **Atomic + safe**: on accept, ownership of BOTH sides is **re-validated** and the swap executed in
+  ONE inventory transaction (`inventory.swapCards()`; validate-all-then-apply; atomic temp-file+rename
+  write). If anything changed (not owned / insufficient), the offer is voided and NOTHING moves.
+  Self-trades rejected; can't trade unknown users. Card **counts and total apple-slice value are
+  conserved**; `packsOpened` untouched; `uniqueCards` may shift. Recipient `acquiredAt` = trade time
+  (merged with any earlier acquisition); sender's `acquiredAt` for remaining copies unchanged.
+- **Idempotent**: Twitch EventSub at-least-once redelivery is deduped by `message_id`; accepting
+  consumes the offer so a redelivered accept can't double-swap.
+- **Audit**: pending offers + `completed` history + processed-message ids in `data/trades.json`
+  (gitignored). Emits `{ type: "trade-offer", ... }` + `{ type: "trade", ... }` (+`{type:"trade-error"}`)
+  over SSE `/events`, posts a chat announcement, and **refreshes the leaderboard** (trades move value).
+- **Offline**: `npm run simulate-trade` (scratch dir, two seeded viewers, full offer->accept);
+  `npm run trade -- <actor-id|@login> "<!trade command>"` (no Twitch; `DATA_DIR`); `src/trade.js`
+  `processTradeCommand()`, `parseTradeCommand()`, `inventory.swapCards()`.
+- Core code: `src/trade.js`; `src/inventory.js` `swapCards()` / `TradeError`; `src/cards/variants.js`
+  `normalizeCardKey()`. (See "Security / honesty notes" re non-monetary + Twitch ToS.)
+
 ### Lore rarity + sound cue
 
 - **`rarity: "lore"`**, rarity **above legendary**. `DEFAULT_RARITY_WEIGHTS.lore=0.2858617473718539` vs `legendary=0.5`; no guarantee; still needs a `lore` card in `data/cards.json`. `PREMIUM_RARITIES` includes `lore`; `GUARANTEE_PREMIUM` can upgrade to it. 
@@ -183,7 +222,7 @@ A second browser source at **`http://localhost:3000/leaderboard`** (`overlay/lea
 
 **Top collector** = highest total apple slices; ties break by unique cards, then packs opened, then name. Set `LEADERBOARD_RANK_BY` to `totalAppleSlices` (default) | `uniqueCards` | `packsOpened`. `LEADERBOARD_TITLE` (default `Top Collection`), `LEADERBOARD_LIMIT` (0 = all users in `users`).
 
-**Updates with each pack opened** (`src/server.js`): after every `type:"pack"` broadcast the server recomputes and pushes `{ type:"leaderboard", ... }` over `/events` **whether the top collector was dethroned or not**. The page re-renders on every update; it also re-fetches on load/reconnect. Fields: `leader`, `users`, `userCount`, `rankBy`, `title`, `generatedAt`, `lastPack`, `previousLeader`, `leaderChanged`, `dethroned`, `dethronedUser`. Independent of the pack-opening overlay; safe to run both sources at once. `preview-card` never mutates inventory (reads only). `npm run simulate` goes through the real `processRedemption`, so it **does** open a pack, increment `packsOpened`, write `data/inventory.json`, and print the emitted `pack` (it runs no server itself; `npm start`'s server broadcasts `leaderboard` for real redemptions) — run it against a scratch `DATA_DIR` to avoid touching real data.
+**Updates with each pack opened + each trade** (`src/server.js`): after every `type:"pack"` or `type:"trade"` broadcast the server recomputes and pushes `{ type:"leaderboard", ... }` over `/events` **whether the top collector was dethroned or not**. (Trades conserve value but can re-rank.) The page re-renders on every update; it also re-fetches on load/reconnect. Fields: `leader`, `users`, `userCount`, `rankBy`, `title`, `generatedAt`, `lastPack`, `previousLeader`, `leaderChanged`, `dethroned`, `dethronedUser`. Independent of the pack-opening overlay; safe to run both sources at once. `preview-card` never mutates inventory (reads only). `npm run simulate` goes through the real `processRedemption`, so it **does** open a pack, increment `packsOpened`, write `data/inventory.json`, and print the emitted `pack` (it runs no server itself; `npm start`'s server broadcasts `leaderboard` for real redemptions) — run it against a scratch `DATA_DIR` to avoid touching real data.
 
 **Packs opened** (`packsOpened`): one per processed pack redemption, per viewer. New inventories track it exactly; existing records without it derive `round(cardsOpened / PACK_SIZE)`. Exposed on `pack` events, `getCollectionSummary`, and the leaderboard.
 
@@ -228,6 +267,8 @@ npm start
 | `npm run setup-reward` | create/reuse custom reward |
 | `npm start` | run EventSub listener + overlay |
 | `npm run simulate` | offline dry-run of one fake redemption |
+| `npm run simulate-trade` | offline scratch-dir trade offer->accept simulation |
+| `npm run trade` | offline `!trade` command against `DATA_DIR` (no Twitch) |
 
 ## Files
 
@@ -247,6 +288,9 @@ src/index.js             main
 src/auth-cli.js          device-code OAuth CLI
 src/setup-reward.js      reward creation CLI
 src/simulate.js          offline test
+src/simulate-trade.js    offline trade simulation (scratch DATA_DIR)
+src/trade.js             peer-to-peer trading (parse + offers + atomic swap + chat)
+src/trade-cli.js         offline `!trade` command CLI
 overlay/                 OBS browser-source overlay
 overlay/leaderboard.*    "Top Collection" leaderboard browser source (/leaderboard)
 data/cards.json          card pool
@@ -257,9 +301,12 @@ data/cards.json          card pool
 - Never paste tokens in chat. `.env` and `data/tokens.json` are gitignored. Token is not printed.
 - Only request scopes you use. Only the broadcaster can authorize channel-points scopes.
 - Helix has rate limits; EventSub retries notifications — keep handling idempotent.
-- Keep digital cards **non-monetary**. Check Twitch Terms/Community Guidelines on
-  gambling and channel-point games, especially if cards can be traded/sold for value.
+- Keep digital cards **non-monetary**. Trading (see "Card trading") moves cards only - 
+  it never creates value or involves money; total apple slices are conserved per swap. Check Twitch
+  Terms/Community Guidelines on gambling and channel-point games, especially if cards can be traded/sold for value.
   Not legal advice.
+- Trades require mutual consent + at-least-once-safe idempotency; nothing moves until a validated `accept`;
+  `data/trades.json` keeps a pending + completed audit log. `user:read:chat` reads chat for commands only.
 
 ## Not yet verified
 
@@ -267,3 +314,5 @@ Scaffolding only. Node/npm were not available in the authoring environment, so
 `npm install`, `npm run simulate`, and real Twitch calls have **not** been executed.
 Run `npm run simulate` first on a Node 20+ machine, then test against a real
 Affiliate/Partner channel.
+
+

@@ -137,7 +137,8 @@ export function createOverlayServer({ port = 3000, overlayDir }) {
     broadcast: (obj) => {
       lastBroadcast = obj;
       send(obj);
-      if (obj?.type === 'pack') broadcastLeaderboard(obj); // update leaderboard with each pack opened
+      // update leaderboard with each pack opened + each trade (trades move value between users)
+      if (obj?.type === 'pack' || obj?.type === 'trade') broadcastLeaderboard(obj);
     },
     broadcastLeaderboard,
     close: () => new Promise((resolve) => server.close(resolve)),
