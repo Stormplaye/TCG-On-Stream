@@ -2,16 +2,12 @@
   "broadcaster_name": "Matiorasu",
   "broadcaster_login": "matiorasu",
   "broadcaster_id": "44381722",
-  "id": "3989066b-8e64-4193-b04e-e314dde60eeb",
-  "image": {
-    "url_1x": "https://static-cdn.jtvnw.net/custom-reward-images/44381722/3989066b-8e64-4193-b04e-e314dde60eeb/8da75f7e-ce3f-4593-bf97-1d43c88742d2/custom-1.png",
-    "url_2x": "https://static-cdn.jtvnw.net/custom-reward-images/44381722/3989066b-8e64-4193-b04e-e314dde60eeb/8da75f7e-ce3f-4593-bf97-1d43c88742d2/custom-2.png",
-    "url_4x": "https://static-cdn.jtvnw.net/custom-reward-images/44381722/3989066b-8e64-4193-b04e-e314dde60eeb/8da75f7e-ce3f-4593-bf97-1d43c88742d2/custom-4.png"
-  },
-  "background_color": "#779FFF",
+  "id": "f0c039fc-e459-40d9-8491-a712758e93a0",
+  "image": null,
+  "background_color": "#421561",
   "is_enabled": true,
   "cost": 500,
-  "title": "Set Pack",
+  "title": "Pack of the New Set!",
   "prompt": "Open 5-card pack with only GEN cards. Collect 16 GEN cards. Variants can stack: foil, ghost, misprint.",
   "is_user_input_required": false,
   "max_per_stream_setting": {
