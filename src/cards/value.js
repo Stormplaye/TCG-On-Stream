@@ -2,14 +2,16 @@ import {
   isFoil,
   isGhost,
   isMisprint,
+  isGlitch,
   FOIL_VALUE_MULTIPLIER,
   GHOST_VALUE_MULTIPLIER,
   MISPRINT_VALUE_MULTIPLIER,
+  GLITCH_VALUE_MULTIPLIER,
 } from './variants.js';
 
 // Card value, measured in "apple slices".
 // Per-card `appleSlices` (or legacy `apple_slices` / `value`) overrides the rarity default.
-// Variant multipliers stack. foil=2x, ghost=8x, misprint=200x. foil+ghost+misprint=3200x.
+// Variant multipliers stack. foil=2x, ghost=8x, misprint=200x, glitch=100x. foil+ghost+misprint=3200x; +glitch=320000x.
 
 export const DEFAULT_APPLE_SLICES_BY_RARITY = {
   common: 1,
@@ -17,7 +19,7 @@ export const DEFAULT_APPLE_SLICES_BY_RARITY = {
   rare: 8,
   epic: 24,
   legendary: 74,
-  lore: 168, // rarity above legendary; more valuable than other cards before variants
+  secret: 168, // rarity above legendary; more valuable than other cards before variants
 };
 
 export function appleSlicesBaseForCard(card) {
@@ -36,7 +38,8 @@ export function appleSlicesForCard(card) {
   const foilMult = isFoil(card) ? FOIL_VALUE_MULTIPLIER : 1;
   const ghostMult = isGhost(card) ? GHOST_VALUE_MULTIPLIER : 1;
   const misprintMult = isMisprint(card) ? MISPRINT_VALUE_MULTIPLIER : 1;
-  return base * foilMult * ghostMult * misprintMult;
+  const glitchMult = isGlitch(card) ? GLITCH_VALUE_MULTIPLIER : 1;
+  return base * foilMult * ghostMult * misprintMult * glitchMult;
 }
 
 export function packAppleSlices(cards) {

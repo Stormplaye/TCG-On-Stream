@@ -21,5 +21,5 @@
   { "id": "GENl002", "name": "Wise Wanderer", "rarity": "legendary", "set": "Genesis", "type": "Creature", "image": "/art/GENl002.png" },
   
 
-  { "id": "GENs001", "name": "Natilas", "rarity": "lore", "set": "Genesis", "type": "Creature", "image": "/art/GENs001.png" }
+  { "id": "GENs001", "name": "Natilas", "rarity": "secret", "set": "Genesis", "type": "Creature", "image": "/art/GENs001.png" }
 ]

@@ -13,7 +13,7 @@ const RARITY_CLASS = {
   rare: 'rare',
   epic: 'epic',
   legendary: 'legendary',
-  lore: 'lore',
+  secret: 'secret',
 };
 
 function renderPack(evt) {
@@ -21,17 +21,17 @@ function renderPack(evt) {
   cardsEl.innerHTML = '';
   cardsEl.classList.remove('showoff');
   clearShowoffSummary();
-  if (!evt.soundSuppress && (evt.cards ?? []).some(isLoreCard)) playLoreSound();
+  if (!evt.soundSuppress && (evt.cards ?? []).some(isSecretCard)) playLoreSound();
   evt.cards.forEach((card, i) => {
     const el = document.createElement('div');
-    el.className = `card ${RARITY_CLASS[card.rarity] ?? 'common'}${isFoilCard(card) ? ' foil' : ''}${isGhostCard(card) ? ' ghost' : ''}${isMisprintCard(card) ? ' misprint' : ''}`;
+    el.className = `card ${RARITY_CLASS[card.rarity] ?? 'common'}${isFoilCard(card) ? ' foil' : ''}${isGhostCard(card) ? ' ghost' : ''}${isMisprintCard(card) ? ' misprint' : ''}${isGlitchCard(card) ? ' glitch' : ''}`;
     el.style.animationDelay = `${i * 0.12}s`;
     const art = safeImageSrc(card.image);
     const artHtml = art
       ? `<img class="card-art" src="${art}" alt="${escapeHtml(card.name ?? '')}" />`
       : `<div class="card-art card-art-empty" aria-hidden="true"></div>`;
     const misprint = isMisprintCard(card);
-    const rarityText = `${card.rarity ?? ''}${isFoilCard(card) ? ' · FOIL' : ''}${isGhostCard(card) ? ' · GHOST' : ''}${misprint ? ' · MISPRINT' : ''}`;
+    const rarityText = `${card.rarity ?? ''}${isFoilCard(card) ? ' · FOIL' : ''}${isGhostCard(card) ? ' · GHOST' : ''}${misprint ? ' · MISPRINT' : ''}${isGlitchCard(card) ? ' · GLITCH' : ''}`;
     const rarityHtml = misprint ? misprintText(rarityText) : escapeHtml(rarityText);
     const nameHtml = misprint ? misprintText(card.name ?? '') : escapeHtml(card.name ?? '');
     const typeHtml = misprint ? misprintText(card.type ?? '') : escapeHtml(card.type ?? '');
@@ -126,11 +126,15 @@ function isMisprintCard(card) {
   return card?.misprint === true || card?.variant === 'misprint' || card?.variant?.includes?.('misprint') || card?.variants?.includes?.('misprint');
 }
 
-function isLoreCard(card) {
-  return String(card?.rarity ?? '').toLowerCase() === 'lore';
+function isGlitchCard(card) {
+  return card?.glitch === true || card?.variant === 'glitch' || card?.variant?.includes?.('glitch') || card?.variants?.includes?.('glitch');
 }
 
-// Play once per render if any Lore card appears. Same cue for real pack + individual preview.
+function isSecretCard(card) {
+  return String(card?.rarity ?? '').toLowerCase() === 'secret';
+}
+
+// Play once per render if any Secret card appears. Same cue for real pack + individual preview.
 function playLoreSound() {
   try {
     if (!loreAudio) loreAudio = new Audio(LORE_SOUND_SRC);

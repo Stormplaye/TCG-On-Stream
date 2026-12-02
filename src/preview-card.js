@@ -7,7 +7,7 @@ import { variantsOf, withVariants } from './cards/variants.js';
 import { createOverlayServer } from './server.js';
 
 // Individual-card preview. No Twitch, no inventory mutation.
-// `npm run preview-card -- --id c001 --rarity legendary --variant foil+ghost+misprint`
+// `npm run preview-card -- --id c001 --rarity legendary --variant foil+ghost+misprint` (+ `--glitch`)
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const args = parseArgs(process.argv.slice(2));
 
@@ -32,11 +32,13 @@ async function main() {
     variants.add('foil');
     variants.add('ghost');
     variants.add('misprint');
+    variants.add('glitch'); // `--all` adds glitch too; `--all` is a preview convenience to see the full stack
   }
   for (const v of parseVariants(args.variant ?? args.variants ?? '')) variants.add(v);
   if (args.foil === true || args.foil === 'true') variants.add('foil');
   if (args.ghost === true || args.ghost === 'true') variants.add('ghost');
   if (args.misprint === true || args.misprint === 'true') variants.add('misprint');
+  if (args.glitch === true || args.glitch === 'true') variants.add('glitch');
 
   card = withVariants(card, [...variants]);
 
@@ -74,7 +76,7 @@ function parseVariants(raw) {
   return String(raw ?? '')
     .split(/[+\s,]+/)
     .map((v) => v.trim().toLowerCase())
-    .filter((v) => ['foil', 'ghost', 'misprint'].includes(v));
+    .filter((v) => ['foil', 'ghost', 'misprint', 'glitch'].includes(v));
 }
 
 function parseArgs(argv) {

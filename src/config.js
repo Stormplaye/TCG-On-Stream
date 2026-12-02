@@ -60,7 +60,7 @@ export const paths = {
 export const rewardConfig = {
   title: str('REWARD_TITLE', 'Open Pack'),
   cost: int('REWARD_COST', 500), // Twitch channel-points cost; apple slices are collection value
-  prompt: str('REWARD_PROMPT', 'Open {packSize}-card pack. Collect {cardCount} base cards. Variants can stack: foil, ghost, misprint.'),
+  prompt: str('REWARD_PROMPT', 'Open {packSize}-card pack. Collect {cardCount} base cards. Variants can stack: foil, ghost, misprint, glitch.'),
 };
 
 export const showoffRewardConfig = {
@@ -75,7 +75,7 @@ export const showoffRewardConfig = {
 export const setPackRewardConfig = {
   title: str('SET_REWARD_TITLE', 'Set Pack'),
   cost: int('SET_REWARD_COST', 500),
-  prompt: str('SET_REWARD_PROMPT', 'Open {packSize}-card pack with only {set} cards. Collect {cardCount} {set} cards. Variants can stack: foil, ghost, misprint.'),
+  prompt: str('SET_REWARD_PROMPT', 'Open {packSize}-card pack with only {set} cards. Collect {cardCount} {set} cards. Variants can stack: foil, ghost, misprint, glitch.'),
 };
 export const setPackConfig = {
   // first 3 letters of card id selecting the set; e.g. GEN. Change manually.

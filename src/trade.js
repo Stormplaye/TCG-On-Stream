@@ -29,7 +29,7 @@ import { log } from './log.js';
 //   !trade help                     usage
 //
 // Card references use the inventory `cardKey` OR the card NAME: `c001`, `c001:foil`, `c001:ghost`,
-// `c001:misprint`, `c001:foil+ghost`, ..., or `Static Spark`, `Static Spark:foil`, ...
+// `c001:misprint`, `c001:glitch`, `c001:foil+ghost`, ..., or `Static Spark`, `Static Spark:foil`, ...
 // (id/name/variant order/case insensitive; id wins if a name collides; ambiguous names are rejected
 // with the matching keys listed). Optional copy count suffix: `c001*2`, `Static Spark*2`.
 // Unknown/unowned references are rejected.
@@ -141,7 +141,7 @@ export function parseCardToken(raw) {
 // Resolve a card reference against a user's OWNED inventory.
 //   1) exact `cardKey` match (id + exact variant; case/variant-order insensitive)  [unchanged behavior]
 //   2) NAME match: card `name`, case-insensitive, whitespace-collapsed; optional variant suffix
-//      `Name:foil`, `Name:ghost`, `Name:misprint`, `Name:foil+ghost`, `Name:normal`, ...
+//      `Name:foil`, `Name:ghost`, `Name:misprint`, `Name:glitch`, `Name:foil+ghost`, `Name:normal`, ...
 // `ref` is a raw token string OR a parsed { key, query, count } from parseCardToken.
 // Returns { entry, count } | null. Throws TradeCommandError('ambiguous') if a name matches >1 owned card.
 export function resolveCardReference(user, ref) {
@@ -194,7 +194,7 @@ function normName(s) {
   return String(s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
-const KNOWN_VARIANTS = new Set(['foil', 'ghost', 'misprint']);
+const KNOWN_VARIANTS = new Set(['foil', 'ghost', 'misprint', 'glitch']);
 // True if a trailing `:variant` suffix names something that isn't a real variant
 // (and isn't 'normal'). Prevents `c001:xyz` from silently matching plain `c001`.
 function hasUnknownVariant(query) {
@@ -559,6 +559,7 @@ function publicCard(entry) {
     foil: entry.foil,
     ghost: entry.ghost,
     misprint: entry.misprint,
+    glitch: entry.glitch,
     appleSlices: appleSlicesForCard(entry),
     baseAppleSlices: entry.baseAppleSlices,
   };
@@ -582,7 +583,7 @@ function helpText(command) {
   return (
     `Trading: ${command} @user GIVE for WANT · ${command} accept @user · ${command} decline @user · ` +
     `${command} cancel @user · ${command} list. ` +
-    `Cards can be referenced by id key (c001, c001:foil, c001:foil+ghost+misprint) OR card name (Static Spark, Static Spark:foil); add *N for counts. ` +
+    `Cards can be referenced by id key (c001, c001:foil, c001:foil+ghost+misprint, c001:glitch) OR card name (Static Spark, Static Spark:foil); add *N for counts. ` +
     `Mutual consent: nothing moves until they accept; cards are conserved.`
   );
 }

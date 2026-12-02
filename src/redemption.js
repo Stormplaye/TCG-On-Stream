@@ -31,7 +31,7 @@ export async function processRedemption(event, opts = {}) {
   try {
     const pool = loadCardPool();
     // Third redeem ("set pack"): restrict the pool to one set. All regular pack rules
-    // (size, rarity weights, premium guarantee, foil/ghost/misprint, no in-pack duplicates)
+    // (size, rarity weights, premium guarantee, foil/ghost/misprint/glitch, no in-pack duplicates)
     // apply as normal, just on the filtered pool. `setPrefix` = first 3 letters of card id.
     const effectivePool = opts.setPrefix ? filterPoolByPrefix(pool, opts.setPrefix) : pool;
     const pack = buildPack(effectivePool, packConfig);

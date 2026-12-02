@@ -52,8 +52,8 @@ It does NOT call Twitch; it verifies pack RNG + inventory and prints emitted eve
 
 `image` is optional. Use `""` (no art), a site-local path like `/art/c001.png` placed in `overlay/art/`, an `http(s)://` URL, or a `data:image/...` URI. Supported types include PNG, JPEG, GIF, WebP, AVIF, SVG.
 
-**Value in apple slices.** `appleSlices` is optional. If present it overrides the rarity default; otherwise values come from `src/cards/value.js`. Defaults: `common` = **1**, `uncommon` = **4**, `rare` = **8**, `epic` = **24**, `legendary` = **74**, **`lore` = 168** (`lore` rarity above legendary; unknown rarities fall back to `common` = 1). Legacy `apple_slices` / `value` are also read. `rarity` drives pack weighting separately. Defaults (in `src/cards/pack.js`):
-`common 70, uncommon 20, rare 8, epic 1.5, legendary 0.5, lore 0.2858617473718539`. **`lore` is exceedingly rare; rarer than `legendary`**; requires a `"rarity": "lore"` pool card. `PREMIUM_RARITIES` includes `lore`.
+**Value in apple slices.** `appleSlices` is optional. If present it overrides the rarity default; otherwise values come from `src/cards/value.js`. Defaults: `common` = **1**, `uncommon` = **4**, `rare` = **8**, `epic` = **24**, `legendary` = **74**, **`secret` = 168** (`secret` rarity above legendary; unknown rarities fall back to `common` = 1). Legacy `apple_slices` / `value` are also read. `rarity` drives pack weighting separately. Defaults (in `src/cards/pack.js`):
+`common 70, uncommon 20, rare 8, epic 1.5, legendary 0.5, secret 0.2858617473718539`. **`secret` is exceedingly rare; rarer than `legendary`**; requires a `"rarity": "secret"` pool card. `PREMIUM_RARITIES` includes `secret`.
 Pack size = `PACK_SIZE` (5). `GUARANTEE_PREMIUM=true` upgrades last slot if no premium.
 Randomness is **server-side** `crypto.randomInt`; no duplicates within a pack when pool allows.
 
@@ -92,6 +92,17 @@ Misprint is **third stackable variant**, not a separate base card. `src/cards/va
 - **Stackable representation:** `variants` array. `variantKey` returns e.g. `foil+ghost+misprint`. `.card.foil.ghost.misprint`. Inventory `id:foil+ghost+misprint`. Raw pool `"variant": "misprint"` / `"misprint": true` supported.
 - `applyMisprint(..., ghostRarityFactor, misprintRarityFactor)` / `buildPack(..., { misprintRarityFactor })`.
 
+### Variant cards — Glitch
+
+Glitch is a **fourth stackable variant**, not a separate base card. `src/cards/variants.js` + `src/cards/pack.js`. **Same id/name/rarity/image; can stack with foil, ghost, misprint.**
+
+- **IN PACK ROTATION.** `buildPack` rolls glitch last (after foil+ghost+misprint), per-slot independent, **no guarantee**, no one-max-per-pack cap; `applyGlitch(...)`. Also applies when a card explicitly carries it (raw pool `"glitch": true`, key `id:glitch`, `--glitch`, `--all`). `opts.glitchRarityFactor`.
+- **LEVEL PLAYING FIELD WITH MISPRINT.** **`P(>=1 glitch in pack) ~= 1/100`** + **100x** vs misprint **`P(>=1 in pack)=1/200`** + **200x** => **half as rare, half as valuable**; roughly equal apple-slice contribution. **`GLITCH_RARITY_FACTOR = 0.01`** (per-slot `glitchSlotProbability(size) = 0.01 / packSize`, ~0.002 at size 5; `glitchSlotProbability`); rarer than ghost (~1/7.8 pack). **Not exactly equal** due to per-slot independence + stacking + application order; measured (Monte Carlo, N=500k, common pool): misprint marginal ~1.54/pack vs glitch ~1.53/pack (ratio ~0.996). Tunable via `opts.glitchRarityFactor`.
+- **Value:** glitch **multiplies card value by 100x**. `appleSlicesForCard()` returns `baseAppleSlices * (foil ? 2 : 1) * (ghost ? 8 : 1) * (misprint ? 200 : 1) * (glitch ? 100 : 1)`. **Multipliers stack.** glitch `common`=100; foil+glitch=200; +ghost=800; +misprint=320000; **foil+ghost+misprint+glitch = 320000x**; `GLITCH_VALUE_MULTIPLIER`.
+- **Flair:** `variant: "glitch"`, `glitch: true`, `baseCardId`, same id/name/rarity/image. `.card.glitch`. `· GLITCH` rarity tag. **Scanlines + faint pink/cyan tint + horizontal slice tearing + flicker + RGB text fringing** on `name`/`type`/`rarity`; **artwork + name + type stay readable; apple-slice value stays clean**. Pure CSS, no extra markup. Deliberately does **NOT** set `filter` on `.card` (won't clobber `.card.ghost { filter: invert(100%) }`), does **NOT** use `::after` (foil owns `.card::after`; glitch uses `::before`, z-index 7), animates `::before` + inner `.card-art`/`.card-name` only (not `.card` `pop`); `prefers-reduced-motion` disables motion. Stacks with `.foil`/`.ghost`/`.misprint`. (A true per-channel RGB split of artwork would need SVG `feColorMatrix` or duplicated layers; current = chromatic fringing + tearing.)
+- **Stackable representation:** `variants` array includes `glitch`. `variantKey` sorted. Inventory key `id:glitch`, `id:foil+ghost+glitch+misprint`, ... (`normalizeCardKey`; trade `KNOWN_VARIANTS`). `glitch` boolean in inventory/cardsById. `withVariants`, `makeGlitch`, `isGlitch`. `ALL_VARIANT_COMBINATIONS` showoff = **16** (`2^4` + normal).
+- `npm run preview-card -- --id c001 --glitch` / `--variant ...+glitch` / `--all`. `--all` adds glitch; glitch is in pack rotation.
+
 ### Individual card preview
 
 **No Twitch; no inventory mutation.** `npm run preview-card`. Starts same overlay server; `http://localhost:3000/overlay`. OBS Browser Source can use same URL. Prints card exactly in one slot. Replays latest SSE event to clients that connect after broadcast.
@@ -101,21 +112,22 @@ Examples (verbatim; replace `c001` with real id):
 ```powershell
 npm run preview-card -- --id c001
 npm run preview-card -- --id c001 --rarity legendary
-npm run preview-card -- --id c001 --rarity lore
+npm run preview-card -- --id c001 --rarity secret
 npm run preview-card -- --id c001 --rarity legendary --variant foil+ghost+misprint
 npm run preview-card -- --id c001 --variants foil,ghost,misprint
-npm run preview-card -- --id c001 --all                  # foil+ghost+misprint
+npm run preview-card -- --id c001 --all                  # foil+ghost+misprint+glitch
+npm run preview-card -- --id c001 --glitch               # glitch variant
 npm run preview-card -- --id c001 --rarity legendary --all --appleSlices 10
 npm run preview-card -- --id c001 --port 3001
 ```
 
-Flags: `--id`, `--name`, `--display-name`, `--type`, `--rarity`, `--set`, `--image`, `--appleSlices`/`--apple-slices`, `--variant`, `--variants`, `--foil`, `--ghost`, `--misprint`, `--all`, `--port`. `--appleSlices` is **base before variant multipliers**; final `appleSlices` prints effect. Not writing `data/inventory.json`.
+Flags: `--id`, `--name`, `--display-name`, `--type`, `--rarity`, `--set`, `--image`, `--appleSlices`/`--apple-slices`, `--variant`, `--variants`, `--foil`, `--ghost`, `--misprint`, `--glitch`, `--all`, `--port`. `--appleSlices` is **base before variant multipliers**; final `appleSlices` prints effect. Not writing `data/inventory.json`.
 
 ### Show Off channel-points reward
 
 `npm run setup-reward` creates **three** app-owned rewards. `npm start` subscribes once to `channel.channel_points_custom_reward_redemption.add` **without `reward_id`**, then routes:
 
-- **Open Pack** (`REWARD_TITLE`, default `Open Pack`, `REWARD_COST`, default **500** Twitch channel points). `REWARD_PROMPT` default `Open {packSize}-card pack. Collect {cardCount} base cards. Variants can stack: foil, ghost, misprint.`; `{cardCount}`=`loadCardPool().length`, `{packSize}`=`PACK_SIZE`, Twitch 200-char cap. → `processRedemption()` opens random pack, grants inventory.
+- **Open Pack** (`REWARD_TITLE`, default `Open Pack`, `REWARD_COST`, default **500** Twitch channel points). `REWARD_PROMPT` default `Open {packSize}-card pack. Collect {cardCount} base cards. Variants can stack: foil, ghost, misprint, glitch.`; `{cardCount}`=`loadCardPool().length`, `{packSize}`=`PACK_SIZE`, Twitch 200-char cap. → `processRedemption()` opens random pack, grants inventory.
 - **Set Pack** (third, separate redeem; see below).
 - **Show Off** (`SHOWOFF_REWARD_TITLE`, default **`Show Off`** two words, `SHOWOFF_REWARD_COST`, default **20** Twitch channel points, `SHOWOFF_REWARD_PROMPT`) → `processShowoff()`. **No pack; no inventory mutation.** Unrelated rewards ignored. `data/showoff-reward.json`; scope `channel:manage:redemptions`; redemption settled `FULFILLED` or `CANCELED` refund. Same idempotency + optional chat. Not a chat command; it's a Twitch channel-points reward.
 
@@ -152,7 +164,7 @@ A **third, separate app-owned reward**. `npm run setup-reward` creates it; `npm 
 
 - **Which cards count as "one set"**: the **first three letters of each card's `id`** (e.g. `GENc001` → `GEN`, `GENl001` → `GEN`). It does **not** use the free-form `card.set` field. Cards whose id doesn't start with the selected 3-letter prefix are excluded.
 - **Which set**: set `SET_PACK_PREFIX` manually (first 3 letters; case-insensitive; `GEN`, `gen`, `GENESIS` → `GEN`). Default `GEN`. **Change it in `.env` + restart** (`npm run setup-reward` re-reads it to update the reward prompt + `{cardCount}`). Unknown/empty prefix → no matching cards → pack can't be built → redemption **`CANCELED`/refunded** + `type:"error"`.
-- **Reward**: `SET_REWARD_TITLE` default **`Set Pack`**, `SET_REWARD_COST` default **500**, `SET_REWARD_PROMPT` default `Open {packSize}-card pack with only {set} cards. Collect {cardCount} {set} cards. Variants can stack: foil, ghost, misprint.`. Prompt placeholders `{packSize}`, `{cardCount}` (**cards in the filtered set**), `{set}`/`{prefix}`. Stored `data/set-pack-reward.json`. `src/twitch/rewards.js` `ensureSetPackReward()`.
+- **Reward**: `SET_REWARD_TITLE` default **`Set Pack`**, `SET_REWARD_COST` default **500**, `SET_REWARD_PROMPT` default `Open {packSize}-card pack with only {set} cards. Collect {cardCount} {set} cards. Variants can stack: foil, ghost, misprint, glitch.`. Prompt placeholders `{packSize}`, `{cardCount}` (**cards in the filtered set**), `{set}`/`{prefix}`. Stored `data/set-pack-reward.json`. `src/twitch/rewards.js` `ensureSetPackReward()`.
 - **All regular pack-opening rules apply as normal**, just on the filtered pool: `PACK_SIZE`, rarity weights (`DEFAULT_RARITY_WEIGHTS`), `GUARANTEE_PREMIUM`, **at least one foil per pack** (`foilGuaranteed`), ghost, misprint, apple-slice values, no in-pack duplicate base ids when the filtered pool allows, secure RNG; then `grantCards()` inventory (variants stack; `packsOpened`++; same `type:"pack"` + `type:"leaderboard"` events; same `FULFILLED`/`CANCELED`, idempotency, optional chat). Pool smaller than `PACK_SIZE` allows in-pack repeats. Emitted event adds `setPrefix`.
 - **No pool changes**: card `id` prefixes in `data/cards.json` decide sets; nothing rewrites `card.set`. `src/cards/pool.js` `cardIdPrefix` / `filterPoolByPrefix` / `normalizeSetPrefix` / `ID_PREFIX_LENGTH=3`. `processRedemption(event, { ..., setPrefix })`.
 - `SET_PACK_PREFIX` only affects this reward; normal **Open Pack** still uses the full pool.
@@ -202,14 +214,14 @@ inventory can't be mutated concurrently.
 - Core code: `src/trade.js`; `src/inventory.js` `swapCards()` / `TradeError`; `src/cards/variants.js`
   `normalizeCardKey()`. (See "Security / honesty notes" re non-monetary + Twitch ToS.)
 
-### Lore rarity + sound cue
+### Secret rarity + sound cue
 
-- **`rarity: "lore"`**, rarity **above legendary**. `DEFAULT_RARITY_WEIGHTS.lore=0.2858617473718539` vs `legendary=0.5`; no guarantee; still needs a `lore` card in `data/cards.json`. `PREMIUM_RARITIES` includes `lore`; `GUARANTEE_PREMIUM` can upgrade to it. 
-- **Value:** `DEFAULT_APPLE_SLICES_BY_RARITY.lore=168`; more than `legendary=74`; variant multipliers still stack (`appleSlices` base overrides). `.card.lore`.
-- **Border:** distinct **colorful gradient border** `.card.lore { border-image: linear-gradient(...); }`, `padding-box`/`border-box`, shadow. Stacks with foil/ghost/misprint CSS.
-- **Sound cue:** user-provided **`overlay/sounds/lore.mp3`**. `LORE_SOUND_SRC='/sounds/lore.mp3'`; `renderPack` plays **once per render** if any `rarity==="lore"`, including **`npm run preview-card -- --id ... --rarity lore`**. **Same cue real pack + individual preview.** Show Off top-five suppresses sound. 
+- **`rarity: "secret"`**, rarity **above legendary**. `DEFAULT_RARITY_WEIGHTS.secret=0.2858617473718539` vs `legendary=0.5`; no guarantee; still needs a `secret` card in `data/cards.json`. `PREMIUM_RARITIES` includes `secret`; `GUARANTEE_PREMIUM` can upgrade to it. 
+- **Value:** `DEFAULT_APPLE_SLICES_BY_RARITY.secret=168`; more than `legendary=74`; variant multipliers still stack (`appleSlices` base overrides). `.card.secret`.
+- **Border:** distinct **colorful gradient border** `.card.secret { border-image: linear-gradient(...); }`, `padding-box`/`border-box`, shadow. Stacks with foil/ghost/misprint CSS.
+- **Sound cue:** user-provided **`overlay/sounds/lore.mp3`**. `LORE_SOUND_SRC='/sounds/lore.mp3'`; `renderPack` plays **once per render** if any `rarity==="secret"`, including **`npm run preview-card -- --id ... --rarity secret`**. **Same cue real pack + individual preview.** Show Off top-five suppresses sound. 
 - **Supported:** browser/OBS-dependent `.mp3`, `.wav`, `.ogg`, `.oga`, `.webm`, `.m4a`, `.aac`, `.flac`. **`mp3`/`wav` safest.** Server MIME added. To use another filename/extension, place in `overlay/sounds/` and edit `LORE_SOUND_SRC`. Not bundling audio; provide file. Browser autoplay/OBS audio permissions may block `Audio.play()`; `.catch` logs. 
-- `npm run preview-card -- --id c001 --rarity lore`. 
+- `npm run preview-card -- --id c001 --rarity secret`. 
 
 ### "Top Collection" leaderboard browser source
 

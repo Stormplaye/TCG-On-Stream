@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync } from '
 import { dirname } from 'node:path';
 import { paths, packConfig } from './config.js';
 import { appleSlicesForCard, appleSlicesBaseForCard } from './cards/value.js';
-import { cardKey, isFoil, isGhost, isMisprint, normalizeCardKey, variantKey, variantsOf } from './cards/variants.js';
+import { cardKey, isFoil, isGhost, isMisprint, isGlitch, normalizeCardKey, variantKey, variantsOf } from './cards/variants.js';
 
 function load() {
   if (!existsSync(paths.inventoryFile)) return { users: {} };
@@ -248,6 +248,7 @@ function recompute(user) {
         foil: isFoil(card),
         ghost: isGhost(card),
         misprint: isMisprint(card),
+        glitch: isGlitch(card),
         appleSlices: value,
         baseAppleSlices: appleSlicesBaseForCard(card), // pre-variant base; recompute stays idempotent
         count: 0,
@@ -266,6 +267,7 @@ function recompute(user) {
     g.foil = isFoil(card);
     g.ghost = isGhost(card);
     g.misprint = isMisprint(card);
+    g.glitch = isGlitch(card);
     g.baseAppleSlices = appleSlicesBaseForCard(card);
     g.acquiredAt = earliest(g.acquiredAt, acquiredAt);
     g.lastAcquiredAt = latest(g.lastAcquiredAt, lastAcquiredAt);
@@ -305,6 +307,7 @@ function recompute(user) {
       foil: card.foil,
       ghost: card.ghost,
       misprint: card.misprint,
+      glitch: card.glitch,
       appleSlices: value,
       baseAppleSlices: card.baseAppleSlices,
       count,

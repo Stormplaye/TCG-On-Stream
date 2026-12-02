@@ -1,5 +1,5 @@
 import { weightedPick, secureRandom } from './rng.js';
-import { makeFoil, makeGhost, makeMisprint } from './variants.js';
+import { makeFoil, makeGhost, makeMisprint, makeGlitch, withVariants, variantsOf } from './variants.js';
 import { appleSlicesForCard } from './value.js';
 
 // Example rarity weights (relative). Tune to your economy.
@@ -9,10 +9,10 @@ export const DEFAULT_RARITY_WEIGHTS = {
   rare: 8,
   epic: 1.5,
   legendary: 0.5,
-  lore: 0.2858617473718539, // exceedingly rare; rarer than legendary. Tuned so P(>=1 lore in 5-card pack)=1/250. Requires a lore pool card.
+  secret: 0.2858617473718539, // exceedingly rare; rarer than legendary. Tuned so P(>=1 secret in 5-card pack)=1/250. Requires a secret pool card.
 };
 
-export const PREMIUM_RARITIES = ['rare', 'epic', 'legendary', 'lore'];
+export const PREMIUM_RARITIES = ['rare', 'epic', 'legendary', 'secret'];
 
 // Foil variant.
 // At least ONE foil in every pack. Additional foil cards beyond the first are incrementally rarer.
@@ -30,9 +30,33 @@ export const GHOST_RARITY_FACTOR = 0.8; // raw scalar = P(exactly two foils) * f
 // Tuned so P(>=1 misprint in pack)=1/200 (was 0.01 -> ~1/2364).
 export const MISPRINT_RARITY_FACTOR = 0.11844131531281576; // raw scalar = P(foil+ghost) * factor; per-slot p = that / packSize
 
+// Glitch variant. IN PACK ROTATION (applied last, after foil+ghost+misprint). No guarantee. Can stack with all variants.
+// PER-SLOT independent — NO one-max cap; multiple glitches per pack possible.
+// Value: glitch multiplies card value by 100x. LEVEL PLAYING FIELD WITH MISPRINT: misprint ~1/200 pack + 200x;
+// glitch ~1/100 pack + 100x => roughly equal apple-slice contribution (half as rare, half as valuable; not exactly
+// equal due to per-slot independence + stacking; see actuals). glitchSlotProbability = GLITCH_RARITY_FACTOR/packSize.
+// GLITCH_RARITY_FACTOR=0.01 => P(>=1 glitch in pack) ~1/100 at size 5.
+export const GLITCH_RARITY_FACTOR = 0.01; // target P(>=1 glitch in pack); per-slot p = factor / packSize
+
+// Per-slot probability for applyGlitch. Per-card P(glitch) preserved (= GLITCH_RARITY_FACTOR/size at default).
+export function glitchSlotProbability(size, rarityFactor = GLITCH_RARITY_FACTOR) {
+  if (size <= 0) return 0;
+  return rarityFactor / size;
+}
+
+// PER-SLOT independent glitch — NO one-max cap; multiple glitches per pack possible. Applied last; can stack.
+function applyGlitch(cards, rarityFactor = GLITCH_RARITY_FACTOR) {
+  const size = cards.length;
+  if (size <= 0) return cards;
+  const pSlot = glitchSlotProbability(size, rarityFactor);
+  return cards.map((card) => (secureRandom() < pSlot ? makeGlitch(card) : card));
+}
+
+export { applyGlitch };
+
 // Build one pack. Server-side weighted random draws, no duplicates within a pack
 // when the pool is big enough. Optionally guarantee a premium in the last slot.
-// Foil applied AFTER rarity draws/premium. Ghost after foil. Misprint after ghost. Variants stack.
+// Foil applied AFTER rarity draws/premium. Ghost after foil. Misprint after ghost. Glitch after misprint. Variants stack.
 export function buildPack(pool, opts = {}) {
   const size = Math.max(0, Math.floor(opts.size ?? 5));
   const weights = opts.rarityWeights ?? DEFAULT_RARITY_WEIGHTS;
@@ -64,11 +88,15 @@ export function buildPack(pool, opts = {}) {
 
   const ghostRarityFactor = opts.ghostRarityFactor ?? GHOST_RARITY_FACTOR;
   const misprintRarityFactor = opts.misprintRarityFactor ?? MISPRINT_RARITY_FACTOR;
+  const glitchRarityFactor = opts.glitchRarityFactor ?? GLITCH_RARITY_FACTOR;
 
-  let result = cards;
+  // Normalize raw pool cards first: canonical `variants` + `baseAppleSlices` (pre-variant base value),
+  // so explicit raw variants (e.g. `"glitch": true`) work and re-stamping appleSlices is idempotent.
+  let result = cards.map((card) => withVariants(card, variantsOf(card)));
   if (opts.foilGuaranteed ?? true) result = applyFoil(result);
   result = applyGhost(result, ghostRarityFactor);
   result = applyMisprint(result, ghostRarityFactor, misprintRarityFactor);
+  result = applyGlitch(result, glitchRarityFactor); // applied last; can stack on all variants
 
   // Stamp canonical apple-slice value after all variants are applied.
   return result.map((card) => ({ ...card, appleSlices: appleSlicesForCard(card) }));

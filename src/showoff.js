@@ -85,18 +85,20 @@ function buildShowoffPayload(event) {
   };
 }
 
-// Foil=2x, ghost=8x, misprint=200x; 3 independent variants => 2^3=8 combos/card + normal? 
-// `ALL_VARIANT_COMBINATIONS` below is all 8 including normal. `apply` no. 
-const ALL_VARIANT_COMBINATIONS = [
-  'normal',
-  'foil',
-  'ghost',
-  'misprint',
-  'foil+ghost',
-  'foil+misprint',
-  'ghost+misprint',
-  'foil+ghost+misprint',
-];
+// Foil=2x, ghost=8x, misprint=200x, glitch=100x; 4 independent variants => 2^4=16 combos/card + normal.
+// `ALL_VARIANT_COMBINATIONS` below is all 16 including 'normal'. Generated: every subset, variants sorted.
+const ALL_VARIANT_COMBINATIONS = buildAllVariantCombinations(['foil', 'ghost', 'misprint', 'glitch']);
+
+function buildAllVariantCombinations(variants) {
+  const out = ['normal'];
+  const n = variants.length;
+  for (let mask = 1; mask < (1 << n); mask++) {
+    const picked = [];
+    for (let i = 0; i < n; i++) if (mask & (1 << i)) picked.push(variants[i]);
+    out.push(picked.sort().join('+'));
+  }
+  return out;
+}
 
 // Distinct cardKey instances owned. Same id only counts separately if full variant set differs.
 function countCardInstancesCollected(owned) {
