@@ -1,11 +1,11 @@
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { paths, featureFlags } from './config.js';
+import { featureFlags } from './config.js';
 import { getCollectionSummary } from './inventory.js';
 import { appleSlicesForCard } from './cards/value.js';
 import { variantKey, cardKey } from './cards/variants.js';
 import { loadCardPool } from './cards/pool.js';
-import { updateRedemptionStatus, sendChatMessage } from './twitch/helix.js';
+import { sendChatMessage } from './twitch/helix.js';
+import { settleRedemption } from './twitch/settle-redemption.js';
+import { loadProcessed, markProcessed } from './processed.js';
 import { log } from './log.js';
 
 // Showoff channel-points redemption. Does NOT open packs or mutate inventory.
@@ -25,7 +25,7 @@ export async function processShowoff(event, opts = {}) {
   }
 
   try {
-    const payload = buildShowoffPayload(event, { emit });
+    const payload = buildShowoffPayload(event);
     emit?.(payload);
 
     if (featureFlags.enableChat && !dryRun && effectiveBroadcaster) {
@@ -40,13 +40,13 @@ export async function processShowoff(event, opts = {}) {
     }
 
     if (!dryRun) {
-      await settle(effectiveBroadcaster, effectiveRewardId, redemptionId, 'FULFILLED');
+      await settleRedemption(effectiveBroadcaster, effectiveRewardId, redemptionId, 'FULFILLED');
     }
     markProcessed(processed, redemptionId);
   } catch (err) {
     log.error('showoff failed; refunding', redemptionId, err.message);
     if (!dryRun) {
-      await settle(effectiveBroadcaster, effectiveRewardId, redemptionId, 'CANCELED').catch((e) =>
+      await settleRedemption(effectiveBroadcaster, effectiveRewardId, redemptionId, 'CANCELED').catch((e) =>
         log.error('refund failed', e.message)
       );
     }
@@ -55,7 +55,7 @@ export async function processShowoff(event, opts = {}) {
   }
 }
 
-export function buildShowoffPayload(event, _opts = {}) {
+function buildShowoffPayload(event) {
   const userId = event.user_id;
   const userLogin = event.user_login ?? event.user_name ?? 'viewer';
   const collection = getCollectionSummary(userId);
@@ -87,7 +87,7 @@ export function buildShowoffPayload(event, _opts = {}) {
 
 // Foil=2x, ghost=8x, misprint=200x; 3 independent variants => 2^3=8 combos/card + normal? 
 // `ALL_VARIANT_COMBINATIONS` below is all 8 including normal. `apply` no. 
-export const ALL_VARIANT_COMBINATIONS = [
+const ALL_VARIANT_COMBINATIONS = [
   'normal',
   'foil',
   'ghost',
@@ -99,7 +99,7 @@ export const ALL_VARIANT_COMBINATIONS = [
 ];
 
 // Distinct cardKey instances owned. Same id only counts separately if full variant set differs.
-export function countCardInstancesCollected(owned) {
+function countCardInstancesCollected(owned) {
   return new Set((owned ?? []).filter((c) => (c.count ?? 1) > 0).map((c) => cardKey(c))).size;
 }
 
@@ -117,27 +117,4 @@ export function topFiveMostValuable(cards) {
       return String(a.acquiredAt ?? '').localeCompare(String(b.acquiredAt ?? '')) || String(a.key ?? '').localeCompare(String(b.key ?? ''));
     })
     .slice(0, 5);
-}
-
-function loadProcessed() {
-  if (!existsSync(paths.processedFile)) return new Set();
-  try {
-    return new Set(JSON.parse(readFileSync(paths.processedFile, 'utf8')));
-  } catch {
-    return new Set();
-  }
-}
-
-function markProcessed(set, id) {
-  set.add(id);
-  mkdirSync(dirname(paths.processedFile), { recursive: true });
-  writeFileSync(paths.processedFile, JSON.stringify([...set], null, 2));
-}
-
-async function settle(broadcasterId, rewardId, redemptionId, status) {
-  if (!broadcasterId || !rewardId) {
-    log.warn('cannot settle redemption without ids', { broadcasterId, rewardId });
-    return;
-  }
-  await updateRedemptionStatus({ broadcasterId, rewardId, redemptionId, status });
 }

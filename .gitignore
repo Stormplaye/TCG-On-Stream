@@ -5,4 +5,7 @@ data/inventory.json
 data/processed.json
 data/trades.json
 data/reward.json
+data/showoff-reward.json
+data/set-pack-reward.json
 data/*.tmp
+data/*.bak

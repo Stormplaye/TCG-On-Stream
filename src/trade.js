@@ -209,7 +209,7 @@ function hasUnknownVariant(query) {
 
 // ---------- user matching ----------
 
-export function normalizeLogin(name) {
+function normalizeLogin(name) {
   return String(name ?? '').trim().replace(/^@/, '').toLowerCase();
 }
 

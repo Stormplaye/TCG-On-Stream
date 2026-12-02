@@ -188,20 +188,6 @@ export function misprintSlotProbability(
   return misprintPackProbability(size, ghostRarityFactor, misprintRarityFactor) / size;
 }
 
-// foilGhostMisprintPackProbability: legacy formula (one-ghost + one-misprint-slot model).
-// Foil + ghost + misprint on one card remains possible. Under per-slot independent ghost+misprint the actual
-// probability differs; this is no longer exact. Measure actuals via buildPack. (Also note `misprintPackProbability`
-// input still uses `foilGhostPackProbability`, i.e. the pre-change foil+ghost scalar.)
-export function foilGhostMisprintPackProbability(
-  size,
-  ghostRarityFactor = GHOST_RARITY_FACTOR,
-  misprintRarityFactor = MISPRINT_RARITY_FACTOR
-) {
-  const pFoilGhost = foilGhostPackProbability(size, ghostRarityFactor);
-  const pMisprint = misprintPackProbability(size, ghostRarityFactor, misprintRarityFactor);
-  return (pMisprint * pFoilGhost) / size;
-}
-
 function shuffle(arr, rand = secureRandom) {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) {

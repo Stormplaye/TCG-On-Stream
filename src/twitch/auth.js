@@ -29,7 +29,7 @@ export async function getValidAccessToken() {
   return refreshTokens(tokens);
 }
 
-export async function refreshTokens(tokens) {
+async function refreshTokens(tokens) {
   const { clientId, clientSecret } = twitchConfig();
   const body = new URLSearchParams({
     grant_type: 'refresh_token',

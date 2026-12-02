@@ -71,13 +71,6 @@ export async function updateCustomReward(broadcasterId, rewardId, reward) {
   });
 }
 
-// DELETE /channel_points/custom_rewards  (user token, channel:manage:redemptions; app that created reward)
-export async function deleteCustomReward(broadcasterId, rewardId) {
-  return request('DELETE', '/channel_points/custom_rewards', {
-    query: { broadcaster_id: broadcasterId, id: rewardId },
-  });
-}
-
 // PATCH /channel_points/custom_rewards/redemptions  status: FULFILLED | CANCELED
 export async function updateRedemptionStatus({ broadcasterId, rewardId, redemptionId, status }) {
   return request('PATCH', '/channel_points/custom_rewards/redemptions', {

@@ -103,7 +103,7 @@ export function swapCards(userAId, userBId, aGives, bGives, opts = {}) {
 }
 
 // Find an owned entry by normalized card key (case-insensitive; variant order insensitive).
-export function findOwnedByKey(user, key) {
+function findOwnedByKey(user, key) {
   const want = normalizeCardKey(key);
   if (!want) return null;
   return (user?.owned ?? []).find((o) => normalizeCardKey(o.key ?? cardKey(o)) === want) ?? null;

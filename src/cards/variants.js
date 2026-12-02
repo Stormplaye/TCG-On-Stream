@@ -1,6 +1,6 @@
-export const FOIL_VARIANT = 'foil';
-export const GHOST_VARIANT = 'ghost';
-export const MISPRINT_VARIANT = 'misprint';
+const FOIL_VARIANT = 'foil';
+const GHOST_VARIANT = 'ghost';
+const MISPRINT_VARIANT = 'misprint';
 
 export const FOIL_VALUE_MULTIPLIER = 2;
 export const GHOST_VALUE_MULTIPLIER = 8;
@@ -58,7 +58,7 @@ export function makeMisprint(card) {
   return withVariant(card, MISPRINT_VARIANT);
 }
 
-export function withVariant(card, name) {
+function withVariant(card, name) {
   const variants = [...new Set([...variantsOf(card), name])].sort();
   return withVariants(card, variants);
 }

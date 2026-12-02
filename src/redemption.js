@@ -1,28 +1,13 @@
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { paths, packConfig, featureFlags } from './config.js';
+import { packConfig, featureFlags } from './config.js';
 import { loadCardPool, filterPoolByPrefix } from './cards/pool.js';
 import { buildPack } from './cards/pack.js';
 import { appleSlicesForCard, packAppleSlices } from './cards/value.js';
 import { variantKey } from './cards/variants.js';
 import { grantCards } from './inventory.js';
-import { updateRedemptionStatus, sendChatMessage } from './twitch/helix.js';
+import { sendChatMessage } from './twitch/helix.js';
+import { settleRedemption } from './twitch/settle-redemption.js';
+import { loadProcessed, markProcessed } from './processed.js';
 import { log } from './log.js';
-
-function loadProcessed() {
-  if (!existsSync(paths.processedFile)) return new Set();
-  try {
-    return new Set(JSON.parse(readFileSync(paths.processedFile, 'utf8')));
-  } catch {
-    return new Set();
-  }
-}
-
-function markProcessed(set, id) {
-  set.add(id);
-  mkdirSync(dirname(paths.processedFile), { recursive: true });
-  writeFileSync(paths.processedFile, JSON.stringify([...set], null, 2));
-}
 
 // Core handler for a `channel.channel_points_custom_reward_redemption.add` event.
 // - idempotent on redemption id (Twitch can retry)
@@ -82,13 +67,13 @@ export async function processRedemption(event, opts = {}) {
     }
 
     if (!dryRun) {
-      await settle(effectiveBroadcaster, effectiveRewardId, redemptionId, 'FULFILLED');
+      await settleRedemption(effectiveBroadcaster, effectiveRewardId, redemptionId, 'FULFILLED');
     }
     markProcessed(processed, redemptionId);
   } catch (err) {
     log.error('redemption failed; refunding', redemptionId, err.message);
     if (!dryRun) {
-      await settle(effectiveBroadcaster, effectiveRewardId, redemptionId, 'CANCELED').catch((e) =>
+      await settleRedemption(effectiveBroadcaster, effectiveRewardId, redemptionId, 'CANCELED').catch((e) =>
         log.error('refund failed', e.message)
       );
     }
@@ -99,12 +84,4 @@ export async function processRedemption(event, opts = {}) {
 
 function topCard(cards) {
   return [...(cards ?? [])].sort((a, b) => appleSlicesForCard(b) - appleSlicesForCard(a))[0] ?? { name: 'no card', variant: 'normal', appleSlices: 0 };
-}
-
-async function settle(broadcasterId, rewardId, redemptionId, status) {
-  if (!broadcasterId || !rewardId) {
-    log.warn('cannot settle redemption without ids', { broadcasterId, rewardId });
-    return;
-  }
-  await updateRedemptionStatus({ broadcasterId, rewardId, redemptionId, status });
 }

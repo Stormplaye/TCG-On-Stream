@@ -132,7 +132,6 @@ export function createOverlayServer({ port = 3000, overlayDir }) {
   };
 
   return {
-    server,
     listen: () => new Promise((resolve) => server.listen(port, resolve)),
     broadcast: (obj) => {
       lastBroadcast = obj;
@@ -140,7 +139,5 @@ export function createOverlayServer({ port = 3000, overlayDir }) {
       // update leaderboard with each pack opened + each trade (trades move value between users)
       if (obj?.type === 'pack' || obj?.type === 'trade') broadcastLeaderboard(obj);
     },
-    broadcastLeaderboard,
-    close: () => new Promise((resolve) => server.close(resolve)),
   };
 }

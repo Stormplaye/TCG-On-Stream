@@ -60,11 +60,7 @@ async function main() {
       // Chat-command trading (`!trade ...`). Runs on the SAME serial queue as pack
       // openings so inventory mutations never race. Requires `user:read:chat`.
       if (subType === CHAT_MESSAGE) {
-        const text =
-          event.message?.text ??
-          (typeof event.message === 'string' ? event.message : '') ??
-          event.text ??
-          '';
+        const text = event.message?.text ?? (typeof event.message === 'string' ? event.message : '');
         if (!tradeConfig.enabled || !isTradeCommand(text, tradeConfig.command)) return;
         const actor = {
           id: event.chatter_user_id,

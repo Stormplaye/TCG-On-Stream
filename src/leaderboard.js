@@ -7,7 +7,7 @@ import { leaderboardConfig } from './config.js';
 // Served as a browser source at /leaderboard; pushed over SSE as { type: "leaderboard", ... }
 // after every pack opened, whether or not the leader changed.
 
-export const RANK_BY_OPTIONS = ['totalAppleSlices', 'uniqueCards', 'packsOpened'];
+const RANK_BY_OPTIONS = ['totalAppleSlices', 'uniqueCards', 'packsOpened'];
 
 export function getLeaderboard(opts = {}) {
   return buildLeaderboard(getAllInventories(), opts);
