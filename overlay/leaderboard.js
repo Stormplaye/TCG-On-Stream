@@ -8,6 +8,12 @@ const nameEl = document.getElementById('name');
 const packsEl = document.getElementById('packsOpened');
 const uniqueEl = document.getElementById('uniqueCards');
 const slicesEl = document.getElementById('appleSlices');
+// Separate section: most valuable single card across the whole chat (not necessarily the top collector).
+const topCardEl = document.getElementById('topCard');
+const topCardNameEl = document.getElementById('topCardName');
+const topCardMetaEl = document.getElementById('topCardMeta');
+const topCardHolderEl = document.getElementById('topCardHolder');
+const topCardValueEl = document.getElementById('topCardValue');
 
 function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) =>
@@ -24,6 +30,8 @@ function render(evt) {
   const leader = evt?.leader ?? null;
   const title = evt?.title ?? 'Top Collection';
   titleEl.textContent = String(title).toUpperCase();
+
+  renderTopCard(evt?.mostValuableCard ?? null); // independent of who is top collector
 
   if (!leader) {
     rootEl.classList.add('empty');
@@ -47,6 +55,40 @@ function render(evt) {
   rootEl.classList.toggle('dethroned', evt?.leaderChanged === true);
   rootEl.dataset.leaderChanged = evt?.leaderChanged === true ? 'true' : 'false';
   rootEl.dataset.dethroned = evt?.dethroned === true ? 'true' : 'false';
+}
+
+// Most valuable single card owned anywhere across the chat (per-copy value; not count-weighted).
+function renderTopCard(mv) {
+  if (!topCardEl) return;
+  if (!mv) {
+    topCardEl.classList.add('empty');
+    topCardNameEl.textContent = '—';
+    topCardMetaEl.textContent = '';
+    topCardHolderEl.textContent = '';
+    topCardValueEl.textContent = '0';
+    return;
+  }
+  topCardEl.classList.remove('empty');
+  topCardNameEl.innerHTML = escapeHtml(mv.name ?? mv.id ?? 'Unknown');
+  const meta = [];
+  if (mv.rarity) meta.push(String(mv.rarity).toUpperCase());
+  if (mv.type) meta.push(mv.type);
+  for (const v of variantTags(mv)) meta.push(v);
+  topCardMetaEl.innerHTML = meta.map((m) => escapeHtml(m)).join(' · ');
+  const holderName = mv.holder?.name ?? mv.holder?.userName ?? mv.holder?.userLogin ?? 'Unknown';
+  topCardHolderEl.innerHTML = `held by <strong>${escapeHtml(holderName)}</strong>`;
+  topCardValueEl.textContent = fmt(mv.appleSlices ?? 0);
+}
+
+function variantTags(mv) {
+  const variants = Array.isArray(mv.variants) ? mv.variants : String(mv.variant ?? '').split('+').filter(Boolean);
+  const set = new Set(variants.map((v) => String(v).toLowerCase()));
+  if (mv.foil === true) set.add('foil');
+  if (mv.ghost === true) set.add('ghost');
+  if (mv.misprint === true) set.add('misprint');
+  if (mv.glitch === true) set.add('glitch');
+  set.delete('normal');
+  return [...set].map((v) => v.toUpperCase());
 }
 
 async function refresh() {

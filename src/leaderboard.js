@@ -1,5 +1,7 @@
 import { getAllInventories } from './inventory.js';
 import { leaderboardConfig } from './config.js';
+import { appleSlicesForCard } from './cards/value.js';
+import { cardKey } from './cards/variants.js';
 
 // "Top Collection" leaderboard.
 // The top collector is ranked by total collection value in apple slices (default),
@@ -13,7 +15,10 @@ export function getLeaderboard(opts = {}) {
   return buildLeaderboard(getAllInventories(), opts);
 }
 
-// Pure ranking. `users` = inventory user records. Returns { title, rankBy, generatedAt, userCount, leader, users }.
+// Pure ranking. `users` = inventory user records.
+// Returns { title, rankBy, generatedAt, userCount, leader, users, mostValuableCard }.
+// `mostValuableCard` = single highest-value CARD COPY owned anywhere across ALL viewers ("across the chat"),
+// independent of who is top collector; per-copy appleSlices (NOT count-weighted); includes `holder`.
 export function buildLeaderboard(users, opts = {}) {
   const cfg = { ...leaderboardConfig, ...opts };
   const rankBy = RANK_BY_OPTIONS.includes(cfg.rankBy) ? cfg.rankBy : 'totalAppleSlices';
@@ -35,7 +40,48 @@ export function buildLeaderboard(users, opts = {}) {
     userCount: ranked.length,
     leader,
     users: limited,
+    // Separate section: most valuable single card across the whole chat; NOT necessarily the top collector.
+    // Scans ALL users' owned (incl. those excluded from the ranked list); null when nobody owns any card.
+    mostValuableCard: findMostValuableCard(users ?? []),
   };
+}
+
+// Scan every owned card copy across every viewer; pick the single highest per-copy apple-slice value.
+// NOT count-weighted (a duplicate doesn't make a card "more valuable"). Deterministic tie-breaks:
+// value desc -> earliest acquiredAt -> cardKey -> holder userId. Skips count<1 entries.
+function findMostValuableCard(users) {
+  let best = null;
+  for (const user of users ?? []) {
+    const holder = {
+      userId: user.userId ?? null,
+      name: user.userName || user.userLogin || (user.userId != null ? String(user.userId) : 'Unknown'),
+      userName: user.userName ?? null,
+      userLogin: user.userLogin ?? null,
+    };
+    for (const card of user.owned ?? []) {
+      if (!card) continue;
+      if (Number.isFinite(card.count) && card.count < 1) continue; // owned only; count<1 not collected
+      const value = appleSlicesForCard(card);
+      const key = card.key ?? cardKey(card);
+      const candidate = { ...card, appleSlices: value, key, holder };
+      if (isMoreValuable(candidate, best)) best = candidate;
+    }
+  }
+  return best;
+}
+
+function isMoreValuable(a, b) {
+  if (!b) return true;
+  if (a.appleSlices !== b.appleSlices) return a.appleSlices > b.appleSlices;
+  // tie: earliest acquiredAt first ('' sorts before a timestamp, matching per-user mostValuableCard)
+  const at = String(a.acquiredAt ?? '');
+  const bt = String(b.acquiredAt ?? '');
+  if (at !== bt) return at.localeCompare(bt) < 0;
+  // then stable key, then holder id
+  const ka = String(a.key ?? '');
+  const kb = String(b.key ?? '');
+  if (ka !== kb) return ka.localeCompare(kb) < 0;
+  return String(a.holder?.userId ?? '').localeCompare(String(b.holder?.userId ?? '')) < 0;
 }
 
 function toLeaderboardEntry(user) {

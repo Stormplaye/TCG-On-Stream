@@ -308,6 +308,7 @@ function recompute(user) {
       ghost: card.ghost,
       misprint: card.misprint,
       glitch: card.glitch,
+      artist: card.artist ?? null,
       appleSlices: value,
       baseAppleSlices: card.baseAppleSlices,
       count,

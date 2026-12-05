@@ -560,6 +560,7 @@ function publicCard(entry) {
     ghost: entry.ghost,
     misprint: entry.misprint,
     glitch: entry.glitch,
+    artist: entry.artist ?? null,
     appleSlices: appleSlicesForCard(entry),
     baseAppleSlices: entry.baseAppleSlices,
   };

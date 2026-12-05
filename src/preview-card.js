@@ -24,6 +24,7 @@ async function main() {
   if (args.displayName ?? args['display-name']) card.name = args.displayName ?? args['display-name'];
   if (args.type) card.type = args.type;
   if (args.rarity) card.rarity = args.rarity;
+  if (args.artist !== undefined) card.artist = String(args.artist); // optional artist credit; '' -> no line
   if (args.image !== undefined) card.image = args.image;
   if (args.set) card.set = args.set;
 

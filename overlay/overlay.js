@@ -35,9 +35,16 @@ function renderPack(evt) {
     const rarityHtml = misprint ? misprintText(rarityText) : escapeHtml(rarityText);
     const nameHtml = misprint ? misprintText(card.name ?? '') : escapeHtml(card.name ?? '');
     const typeHtml = misprint ? misprintText(card.type ?? '') : escapeHtml(card.type ?? '');
+    // Optional artist credit. Absent/empty/whitespace -> no line (defaults to current look). Not misprinted.
+    const artist = typeof card.artist === 'string' ? card.artist.trim() : '';
+    // Artist credit OVERLAYS the art (bottom scrim); does NOT add a flex line or shrink the art window.
+    const artistHtml = artist
+      ? `<div class="card-artist"><span class="card-artist-label">Artist</span> ${escapeHtml(artist)}</div>`
+      : '';
+    const artBlock = `<div class="card-art-wrap">${artHtml}${artistHtml}</div>`;
     el.innerHTML = `
       <div class="card-rarity">${rarityHtml}</div>
-      ${artHtml}
+      ${artBlock}
       <div class="card-name">${nameHtml}</div>
       <div class="card-type">${typeHtml}</div>
       <div class="card-value">${cardAppleSlices(card)} apple slices</div>`;

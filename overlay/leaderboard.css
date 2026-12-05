@@ -103,6 +103,60 @@ body {
   color: rgba(245, 243, 255, 0.6);
 }
 
+/* Separate section: most valuable single card across the whole chat. */
+.lb-section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.lb-section-title {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: rgba(245, 243, 255, 0.55);
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+.lb-card-name {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.15;
+  margin: 2px 0 4px;
+  overflow-wrap: anywhere;
+}
+
+.lb-card-meta {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #a5e3ff;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+
+.lb-card-holder {
+  font-size: 12px;
+  color: rgba(245, 243, 255, 0.7);
+  margin-bottom: 8px;
+}
+
+.lb-card-holder strong { color: #f5f3ff; }
+
+.lb-card-value { display: flex; align-items: baseline; justify-content: center; gap: 6px; }
+.lb-card-value strong { font-size: 22px; font-weight: 800; color: #ffd666; font-variant-numeric: tabular-nums; }
+.lb-card-value span { font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(245, 243, 255, 0.6); }
+
+.lb-section-empty { display: none; margin-top: 6px; font-size: 12px; color: rgba(245, 243, 255, 0.55); }
+
+.lb-top-card.empty .lb-card-name,
+.lb-top-card.empty .lb-card-meta,
+.lb-top-card.empty .lb-card-holder,
+.lb-top-card.empty .lb-card-value { display: none; }
+.lb-top-card.empty .lb-section-empty { display: block; }
+
 .lb-empty {
   display: none;
   margin-top: 10px;

@@ -79,18 +79,37 @@ html, body {
   line-height: 1.2;
 }
 
-.card-art {
-  flex: 0 0 84px; /* fixed art height so bottom text isn't pushed out */
-  height: 84px;
+/* Art window. FIXED size; artist credit overlays inside and never shrinks art or adds layout height. */
+/* Art window. Matches art aspect ratio (all art is 2:1) => no squish, no crop, no letterbox/dead space.
+   Scales with card width; card extends upward; bottom text not pushed out. Rounded. */
+.card-art-wrap {
+  position: relative;
+  flex: 0 0 auto; /* height comes from aspect-ratio, not a fixed px */
   width: 100%;
-  object-fit: fill; /* stretch to meet top+bottom art-window borders regardless original size; may distort */
-  border-radius: 8px;
+  height: auto;
+  aspect-ratio: 2 / 1; /* all art is 2:1 */
   margin: 8px 0;
+  border-radius: 8px;
+  overflow: hidden; /* clip art + scrim to rounded window; keep rounded edges */
+}
+
+.card-art {
+  flex: 1 1 auto;
+  height: 100%;
+  width: 100%;
+  object-fit: cover; /* window matches art 2:1 => no squish, no crop, no bars; FILL window. (was `fill`, which stretched) */
+  object-position: center;
+  border-radius: 8px;
+  margin: 0;
   background: #0b0b12;
+  display: block;
 }
 
 .card-art-empty {
   border: 1px dashed rgba(255, 255, 255, 0.18);
+  box-sizing: border-box;
+  height: 100%;
+  width: 100%;
 }
 
 .card-name {
@@ -110,6 +129,37 @@ html, body {
   flex: 0 0 auto;
   font-size: 12px;
   opacity: 0.7;
+}
+
+/* Optional artist credit. Rendered only when card.artist is non-empty.
+   ABSOLUTE scrim over bottom of art; does NOT consume flex space, does NOT shrink art window, no extra card height. */
+.card-artist {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  pointer-events: none;
+  box-sizing: border-box;
+  padding: 3px 6px 4px;
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0.45) 65%, transparent);
+  border-radius: 0 0 8px 8px;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+  hyphens: none;
+  /* keep artist legible even over bright art; under foil shine / ghost invert it inherits card filters */
+}
+.card-artist-label {
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.78;
+  font-size: 8.5px;
 }
 
 .card-value {
@@ -269,9 +319,10 @@ html, body {
   #headline { font-size: 22px; }
   #cards { gap: 8px; }
   .card { min-height: 150px; padding: 8px; }
-  .card-art { flex-basis: 64px; height: 64px; margin: 5px 0; }
+  .card-art-wrap { margin: 5px 0; } /* keep 2:1 aspect; don't break/crop on short OBS */
   .card-name { font-size: 14px; margin: 4px 0; }
   .card-type, .card-value { font-size: 11px; }
+  .card-artist { font-size: 9px; padding: 2px 5px 3px; }
   .showoff-summary { padding: 7px 9px; font-size: 13px; margin-bottom: 4px; }
   .showoff-stats { gap: 5px 8px; }
   .showoff-stats .stat { padding: 5px 6px; }
