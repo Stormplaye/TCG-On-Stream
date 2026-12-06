@@ -14,10 +14,17 @@ function load() {
 }
 
 // Atomic write: serialize to a temp file, then rename over the target.
+// Readable (2-space pretty-printed) AND slim: every user recomputed + reduced to source-of-truth
+// facts; every field stored is a fact, not a derived copy. Any `data` shape in; slim `data` out.
 function save(data) {
   mkdirSync(dirname(paths.inventoryFile), { recursive: true });
   const tmp = `${paths.inventoryFile}.tmp`;
-  writeFileSync(tmp, JSON.stringify(data, null, 2));
+  const users = {};
+  for (const [userId, raw] of Object.entries(data?.users ?? {})) {
+    const user = recompute(normalizeUser(raw, raw?.userId ?? userId, raw?.userLogin));
+    users[userId] = minimalUser(user);
+  }
+  writeFileSync(tmp, JSON.stringify({ ...data, users }, null, 2));
   renameSync(tmp, paths.inventoryFile);
 }
 
@@ -324,6 +331,7 @@ function recompute(user) {
     }
   }
 
+  user.userName = user.userName ?? null;
   user.owned = owned;
   user.cardsOpened = cardsOpened;
   user.totalAppleSlices = totalAppleSlices;
@@ -359,19 +367,114 @@ function countCopies(owned) {
   return (owned ?? []).reduce((sum, card) => sum + (Number.isFinite(card?.count) && card.count >= 1 ? Math.floor(card.count) : 1), 0);
 }
 
-// What is actually written to inventory.json. Derived fields are not persisted.
+// What is actually written to inventory.json. Everything derived is recomputed on read
+// (see recompute()); only source-of-truth facts are persisted. Reading stays backward-compatible
+// with old bulky files (every-copy `owned`, derived stats, legacy timestamps, ...).
+const KNOWN_USER_FIELDS = new Set([
+  'userId', 'userLogin', 'userName', 'owned', 'packsOpened',
+  // recomputed on read; not persisted:
+  'cardsOpened', 'totalAppleSlices', 'uniqueCards', 'mostValuableCard', 'uniqueBaseCards', 'cardCounts', 'cardsById',
+]);
+
 function minimalUser(user) {
-  return {
+  const out = {
     userId: user.userId,
     userLogin: user.userLogin ?? null,
     userName: user.userName ?? null,
-    owned: user.owned ?? [],
+    owned: (user.owned ?? []).map(minimalOwned),
     packsOpened: user.packsOpened ?? 0,
-    cardsOpened: user.cardsOpened ?? 0,
-    totalAppleSlices: user.totalAppleSlices ?? 0,
-    uniqueCards: user.uniqueCards ?? 0,
-    mostValuableCard: user.mostValuableCard ?? null,
   };
+  for (const [k, v] of Object.entries(user ?? {})) {
+    if (!KNOWN_USER_FIELDS.has(k) && v !== undefined) out[k] = v; // preserve unknown extra fields
+  }
+  return out;
+}
+
+// Per-copy fields re-emitted by recompute() on every read; never persisted. Unknown fields are kept.
+const OWNED_DROP_FIELDS = new Set([
+  'key', // = id + variant suffix; re-derived by cardKey()
+  'baseCardId', // = id (or preserved alias); re-derived
+  'variant', // = variantKey(); re-derived from `variants`
+  'foil', 'ghost', 'misprint', 'glitch', // variant flags; re-derived from `variants`
+  'appleSlices', // = baseAppleSlices * variant multipliers; re-derived by appleSlicesForCard()
+  'quantity', // legacy alias for `count`
+  'totalAppleSlices', // = count * appleSlices; re-derived
+  'firstOpenedAt', 'lastOpenedAt', 'firstAcquiredAt', // legacy timestamp aliases
+  'lastAcquiredAt', // persisted only when it differs from `acquiredAt` (re-add below)
+  'acquiredAt', // re-add below (explicit handling)
+]);
+
+// Slim owned entry: one per unique cardKey, `count` copies, + first/last acquisition + snapshot facts.
+function minimalOwned(card) {
+  const out = {};
+  for (const [k, v] of Object.entries(card ?? {})) {
+    if (!OWNED_DROP_FIELDS.has(k)) out[k] = v; // id, name, rarity, set, type, image, artist, baseAppleSlices, count, variants, unknowns...
+  }
+  const acquiredAt = card?.acquiredAt ?? null;
+  const lastAcquiredAt = card?.lastAcquiredAt ?? acquiredAt;
+  out.acquiredAt = acquiredAt;
+  // `lastAcquiredAt` omitted when identical to `acquiredAt`; recompute() restores it.
+  if (lastAcquiredAt != null && lastAcquiredAt !== acquiredAt) out.lastAcquiredAt = lastAcquiredAt;
+  if (Array.isArray(out.variants) && out.variants.length === 0) delete out.variants; // recompute restores []
+  // `baseCardId` is re-derived from `id`; persist only when it genuinely differs (lossless).
+  const baseCardId = card?.baseCardId;
+  if (baseCardId != null && baseCardId !== card?.id) out.baseCardId = baseCardId;
+  return out;
+}
+
+// Recompute every user, slim to source-of-truth facts, rewrite the file. Lossless + self-checking:
+// the slim serialization is re-parsed and re-recomputed in memory and must produce output identical
+// to the current in-memory state; on any mismatch nothing is written. Returns byte counts.
+export function compactInventory() {
+  const data = load();
+  const rawBefore = existsSync(paths.inventoryFile) ? readFileSync(paths.inventoryFile, 'utf8') : '';
+  const beforeList = [];
+  const users = {};
+  for (const [userId, raw] of Object.entries(data.users ?? {})) {
+    const user = recompute(normalizeUser(raw, raw?.userId ?? userId, raw?.userLogin));
+    beforeList.push(user);
+    users[userId] = minimalUser(user);
+  }
+  const out = { ...data, users };
+  const serialized = JSON.stringify(out, null, 2);
+
+  // Verify losslessness BEFORE touching disk: re-parse slim JSON, re-recompute, deep-compare.
+  const reloaded = JSON.parse(serialized);
+  const afterList = Object.entries(reloaded.users ?? {}).map(([userId, raw]) =>
+    recompute(normalizeUser(raw, raw?.userId ?? userId, raw?.userLogin))
+  );
+  if (!canonicalEqual(beforeList, afterList)) {
+    throw new Error('compactInventory: slim rewrite would not be lossless; inventory.json left untouched');
+  }
+
+  save(out);
+  return { before: rawBefore.length, after: serialized.length, users: Object.keys(users).length, inventoryFile: paths.inventoryFile };
+}
+
+// Order-insensitive structural equality; `undefined` treated as absent (matches JSON round-trip).
+function canonicalEqual(a, b) {
+  return canonicalize(a) === canonicalize(b);
+}
+function canonicalize(v) {
+  return JSON.stringify(sortDeep(stripUndefined(v)));
+}
+function stripUndefined(v) {
+  if (Array.isArray(v)) return v.map(stripUndefined);
+  if (v && typeof v === 'object') {
+    const out = {};
+    for (const [k, val] of Object.entries(v)) if (val !== undefined) out[k] = stripUndefined(val);
+    return out;
+  }
+  return v;
+}
+function sortDeep(v) {
+  if (Array.isArray(v)) return v.map(sortDeep);
+  if (v && typeof v === 'object') {
+    const out = {};
+    for (const k of Object.keys(v).sort()) out[k] = sortDeep(v[k]);
+    return out;
+  }
+  return v;
 }
 
 function stripCounting(card) {

@@ -268,15 +268,15 @@ npm start
 
 ### Compact inventory (`data/inventory.json`)
 
-`src/inventory.js` stores **one `owned` entry per unique `cardKey`, not one entry per opened copy**.
+`src/inventory.js` stores **one `owned` entry per unique `cardKey`, not one entry per opened copy**. Only source-of-truth facts are persisted; **everything derived is recomputed on read** (`recompute()`), and the file is written as **readable 2-space pretty-printed JSON** atomically (temp-file + rename). Slimming comes from removing redundant/derived fields, not from collapsing whitespace.
 
-- `cardKey = id` for normal; `id:foil`, `id:ghost`, `id:foil+ghost` for variants. **Duplicate means same `id` AND same full sorted variant set.** Foil normal aren't duplicates; foil vs foil+ghost aren't duplicates.
+- `cardKey = id` for normal; `id:foil`, `id:ghost`, `id:foil+ghost` for variants. **Duplicate means same `id` AND same full sorted variant set.** Foil normal aren't duplicates; foil vs foil+ghost aren't duplicates. `key`, `baseCardId`, `variant`, and the `foil`/`ghost`/`misprint`/`glitch` booleans are re-derived; variants are stored once in `variants[]` (omitted when empty).
 - `count` = number of copies opened. `cardsOpened` = total copies. `uniqueCards` = number of `owned` entries.
 - `packsOpened` = number of packs opened (one per processed pack redemption); existing records derive `round(cardsOpened / PACK_SIZE)`. `userName` = Twitch display name (falls back to `userLogin`).
-- `acquiredAt` = **first time that exact card instance was acquired**; it is not overwritten on re-acquire. `lastAcquiredAt` = most recent re-acquire.
-- `appleSlices` = value per copy; `totalAppleSlices` = `count * appleSlices`. `mostValuableCard` points to highest per-copy `appleSlices`, tie -> earliest `acquiredAt`.
-- `cardsById` / `cardCounts` are derived in `getInventory` / `getCollectionSummary`, not duplicated in JSON. `owned` keeps a compact card snapshot + count.
-- **Old bulky inventory migrates:** reading old every-copy `owned`, `firstOpenedAt`, etc. recomputes counts; next `grantCards` writes compact form.
+- `acquiredAt` = **first time that exact card instance was acquired**; it is not overwritten on re-acquire. `lastAcquiredAt` = most recent re-acquire. `lastAcquiredAt` is **omitted when identical to `acquiredAt`** (restored on read).
+- `appleSlices` = value per copy; `totalAppleSlices` = `count * appleSlices`. `appleSlices` = `baseAppleSlices` × variant multipliers (`foil=2`, `ghost=8`, `misprint=200`, `glitch=100`, stacking), so only **`baseAppleSlices`** (pre-variant value) is persisted, not final `appleSlices`. `mostValuableCard` points to highest per-copy `appleSlices`, tie -> earliest `acquiredAt`.
+- **Not persisted** (recomputed on read): user-level `cardsOpened`, `totalAppleSlices`, `uniqueCards`, `mostValuableCard`, `uniqueBaseCards`, `cardCounts`, `cardsById`; per-card `key`, `variant`, variant booleans, `appleSlices`, `totalAppleSlices`, `quantity`, legacy `firstAcquiredAt`/`firstOpenedAt`/`lastOpenedAt` aliases; `baseCardId` (re-derived from `id`, persisted only when it differs). `cardsById` / `cardCounts` are derived in `getInventory` / `getCollectionSummary`. `owned` keeps a slim card snapshot + count (unknown extra fields are preserved).
+- **Old bulky inventory migrates:** reading old every-copy `owned`, `firstOpenedAt`, `firstAcquiredAt`, `lastOpenedAt`, persisted derived stats, etc. recomputes counts; next `grantCards` / `swapCards` writes slim form. **`compactInventory()`** (or `npm run compact-inventory`, `src/compact-inventory.js`) rewrites every user to slim form in one pass; it is **lossless + self-checking** (re-parses the slim output and re-recomputes; refuses to write on any mismatch).
 
 ## Scripts
 

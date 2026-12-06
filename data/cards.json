@@ -21,5 +21,26 @@
   { "id": "GENl002", "name": "Wise Wanderer", "rarity": "legendary", "set": "Genesis", "type": "Creature", "image": "/art/GENl002.png" },
   
 
-  { "id": "GENs001", "name": "Natilas", "rarity": "secret", "set": "Genesis", "type": "Creature", "image": "/art/GENs001.png" }
+  { "id": "GENs001", "name": "Natilas", "rarity": "secret", "set": "Genesis", "type": "Creature", "image": "/art/GENs001.png" },
+
+  { "id": "WPWc001", "name": "Feeling Lucky", "rarity": "common", "set": "Wolf's Painted World", "type": "Spell", "image": "/art/WPWc001.png", "artist": "WolfHollows" },
+  { "id": "WPWc002", "name": "Error 404", "rarity": "common", "set": "Wolf's Painted World", "type": "Spell", "image": "/art/WPWc002.png", "artist": "WolfHollows"  },
+  { "id": "WPWc003", "name": "Dr. Potion", "rarity": "common", "set": "Wolf's Painted World", "type": "Artifact", "image": "/art/WPWc003.png", "artist": "WolfHollows"  },
+  { "id": "WPWc004", "name": "Scattered Supplies", "rarity": "common", "set": "Wolf's Painted World", "type": "Artifact", "image": "/art/WPWc004.png", "artist": "WolfHollows"  },
+  { "id": "WPWc005", "name": "Kosmo's Cookies", "rarity": "common", "set": "Wolf's Painted World", "type": "Artifact", "image": "/art/WPWc005.png", "artist": "WolfHollows"  },
+  { "id": "WPWc006", "name": "Wild Snacks", "rarity": "common", "set": "Wolf's Painted World", "type": "Artifact", "image": "/art/WPWc006.png", "artist": "WolfHollows"  },
+  
+  { "id": "WPWu001", "name": "Good Boy Clicks", "rarity": "uncommon", "set": "Wolf's Painted World", "type": "Spell", "image": "/art/WPWu001.png", "artist": "WolfHollows"  },
+  { "id": "WPWu002", "name": "The Softest Hoodie", "rarity": "uncommon", "set": "Wolf's Painted World", "type": "Artifact", "image": "/art/WPWu002.png", "artist": "WolfHollows"  },
+  { "id": "WPWu003", "name": "F%#$ing Fireball", "rarity": "uncommon", "set": "Wolf's Painted World", "type": "Spell", "image": "/art/WPWu003.png", "artist": "WolfHollows"  },
+
+  { "id": "WPWr001", "name": "Puppy Love", "rarity": "rare", "set": "Wolf's Painted World", "type": "Spell", "image": "/art/WPWr001.png", "artist": "WolfHollows" },
+  { "id": "WPWr002", "name": "The Applings", "rarity": "rare", "set": "Wolf's Painted World", "type": "Spell", "image": "/art/WPWr002.png", "artist": "WolfHollows" },
+
+  { "id": "WPWe001", "name": "Cuddle Time", "rarity": "epic", "set": "Wolf's Painted World", "type": "Spell", "image": "/art/WPWe001.png", "artist": "WolfHollows"  },
+  
+  { "id": "WPWl001", "name": "Matio-rawr-su", "rarity": "legendary", "set": "Wolf's Painted World", "type": "Creature", "image": "/art/WPWl001.png", "artist": "WolfHollows"  },
+  { "id": "WPWl002", "name": "When the City Sleeps", "rarity": "legendary", "set": "Wolf's Painted World", "type": "Spell", "image": "/art/WPWl002.png", "artist": "WolfHollows"  },
+
+  { "id": "WPWs001", "name": "The Sleepy Editor", "rarity": "secret", "set": "Wolf's Painted World", "type": "Creature", "image": "/art/WPWs001.png", "artist": "WolfHollows"  }
 ]
