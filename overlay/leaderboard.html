@@ -9,7 +9,6 @@
   <body>
     <div id="leaderboard" class="leaderboard empty">
       <div class="lb-title" id="title">TOP COLLECTION</div>
-      <div class="lb-rank">#1 TOP COLLECTOR</div>
       <div class="lb-name" id="name">—</div>
       <div class="lb-stats">
         <div class="stat">
@@ -25,13 +24,21 @@
           <span>apple slices</span>
         </div>
       </div>
-      <section id="topCard" class="lb-section lb-top-card empty" aria-label="Most valuable card in chat">
-        <div class="lb-section-title">MOST VALUABLE CARD IN CHAT</div>
+      <section id="topCard" class="lb-section lb-card-section lb-top-card empty" aria-label="Most valuable card in chat">
+        <div class="lb-title">MOST VALUABLE CARD IN CHAT</div>
         <div class="lb-card-name" id="topCardName">—</div>
         <div class="lb-card-meta" id="topCardMeta"></div>
         <div class="lb-card-holder" id="topCardHolder"></div>
         <div class="lb-card-value"><strong id="topCardValue">0</strong><span>apple slices</span></div>
         <div class="lb-section-empty" id="topCardEmpty">No cards collected yet</div>
+      </section>
+      <section id="cardOfTheWeek" class="lb-section lb-card-section lb-card-of-week empty" aria-label="Card of the week">
+        <div class="lb-title">CARD OF THE WEEK</div>
+        <div class="lb-card-name" id="cardOfTheWeekName">—</div>
+        <div class="lb-card-meta" id="cardOfTheWeekMeta"></div>
+        <div class="lb-card-holder" id="cardOfTheWeekHolder"></div>
+        <div class="lb-card-value"><strong id="cardOfTheWeekValue">0</strong><span>apple slices</span></div>
+        <div class="lb-section-empty" id="cardOfTheWeekEmpty">No cards pulled in the last 7 days</div>
       </section>
       <div class="lb-empty" id="emptyNote">No collectors yet — open a pack!</div>
     </div>

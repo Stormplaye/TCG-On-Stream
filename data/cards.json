@@ -38,6 +38,8 @@
   { "id": "WPWr002", "name": "The Applings", "rarity": "rare", "set": "Wolf's Painted World", "type": "Spell", "image": "/art/WPWr002.png", "artist": "WolfHollows" },
 
   { "id": "WPWe001", "name": "Cuddle Time", "rarity": "epic", "set": "Wolf's Painted World", "type": "Spell", "image": "/art/WPWe001.png", "artist": "WolfHollows"  },
+  { "id": "WPWe002", "name": "Eager Student", "rarity": "epic", "set": "Wolf's Painted World", "type": "Creature", "image": "/art/WPWe002.png", "artist": "WolfHollows"  },
+
   
   { "id": "WPWl001", "name": "Matio-rawr-su", "rarity": "legendary", "set": "Wolf's Painted World", "type": "Creature", "image": "/art/WPWl001.png", "artist": "WolfHollows"  },
   { "id": "WPWl002", "name": "When the City Sleeps", "rarity": "legendary", "set": "Wolf's Painted World", "type": "Spell", "image": "/art/WPWl002.png", "artist": "WolfHollows"  },

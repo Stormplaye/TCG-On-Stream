@@ -3,6 +3,7 @@ import { getCollectionSummary } from './inventory.js';
 import { appleSlicesForCard } from './cards/value.js';
 import { variantKey, cardKey } from './cards/variants.js';
 import { loadCardPool } from './cards/pool.js';
+import { cardRecencyMs } from './recency.js';
 import { sendChatMessage } from './twitch/helix.js';
 import { settleRedemption } from './twitch/settle-redemption.js';
 import { loadProcessed, markProcessed } from './processed.js';
@@ -115,8 +116,11 @@ export function topFiveMostValuable(cards) {
     .sort((a, b) => {
       const diff = appleSlicesForCard(b) - appleSlicesForCard(a);
       if (diff !== 0) return diff;
-      // tie -> earliest first acquired
-      return String(a.acquiredAt ?? '').localeCompare(String(b.acquiredAt ?? '')) || String(a.key ?? '').localeCompare(String(b.key ?? ''));
+      // tie -> most recently pulled first
+      const aAt = cardRecencyMs(a);
+      const bAt = cardRecencyMs(b);
+      if (aAt !== bAt) return bAt - aAt;
+      return String(a.key ?? '').localeCompare(String(b.key ?? ''));
     })
     .slice(0, 5);
 }

@@ -14,6 +14,12 @@ const topCardNameEl = document.getElementById('topCardName');
 const topCardMetaEl = document.getElementById('topCardMeta');
 const topCardHolderEl = document.getElementById('topCardHolder');
 const topCardValueEl = document.getElementById('topCardValue');
+// Card of the week: most valuable per-copy pull in the rolling seven days; refreshed per pack.
+const cardOfTheWeekEl = document.getElementById('cardOfTheWeek');
+const cardOfTheWeekNameEl = document.getElementById('cardOfTheWeekName');
+const cardOfTheWeekMetaEl = document.getElementById('cardOfTheWeekMeta');
+const cardOfTheWeekHolderEl = document.getElementById('cardOfTheWeekHolder');
+const cardOfTheWeekValueEl = document.getElementById('cardOfTheWeekValue');
 
 function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) =>
@@ -32,6 +38,7 @@ function render(evt) {
   titleEl.textContent = String(title).toUpperCase();
 
   renderTopCard(evt?.mostValuableCard ?? null); // independent of who is top collector
+  renderCardOfTheWeek(evt?.cardOfTheWeek ?? null);
 
   if (!leader) {
     rootEl.classList.add('empty');
@@ -59,25 +66,45 @@ function render(evt) {
 
 // Most valuable single card owned anywhere across the chat (per-copy value; not count-weighted).
 function renderTopCard(mv) {
-  if (!topCardEl) return;
+  renderCardSection(mv, {
+    sectionEl: topCardEl,
+    nameEl: topCardNameEl,
+    metaEl: topCardMetaEl,
+    holderEl: topCardHolderEl,
+    valueEl: topCardValueEl,
+  });
+}
+
+// Most valuable per-copy card pulled in the last seven days; recomputed when a pack is opened.
+function renderCardOfTheWeek(mv) {
+  renderCardSection(mv, {
+    sectionEl: cardOfTheWeekEl,
+    nameEl: cardOfTheWeekNameEl,
+    metaEl: cardOfTheWeekMetaEl,
+    holderEl: cardOfTheWeekHolderEl,
+    valueEl: cardOfTheWeekValueEl,
+  });
+}
+
+function renderCardSection(mv, { sectionEl, nameEl, metaEl, holderEl, valueEl }) {
+  if (!sectionEl) return;
   if (!mv) {
-    topCardEl.classList.add('empty');
-    topCardNameEl.textContent = '—';
-    topCardMetaEl.textContent = '';
-    topCardHolderEl.textContent = '';
-    topCardValueEl.textContent = '0';
+    sectionEl.classList.add('empty');
+    nameEl.textContent = '—';
+    metaEl.textContent = '';
+    holderEl.textContent = '';
+    valueEl.textContent = '0';
     return;
   }
-  topCardEl.classList.remove('empty');
-  topCardNameEl.innerHTML = escapeHtml(mv.name ?? mv.id ?? 'Unknown');
+  sectionEl.classList.remove('empty');
+  nameEl.innerHTML = escapeHtml(mv.name ?? mv.id ?? 'Unknown');
   const meta = [];
   if (mv.rarity) meta.push(String(mv.rarity).toUpperCase());
-  if (mv.type) meta.push(mv.type);
   for (const v of variantTags(mv)) meta.push(v);
-  topCardMetaEl.innerHTML = meta.map((m) => escapeHtml(m)).join(' · ');
+  metaEl.innerHTML = meta.map((m) => escapeHtml(m)).join(' · ');
   const holderName = mv.holder?.name ?? mv.holder?.userName ?? mv.holder?.userLogin ?? 'Unknown';
-  topCardHolderEl.innerHTML = `held by <strong>${escapeHtml(holderName)}</strong>`;
-  topCardValueEl.textContent = fmt(mv.appleSlices ?? 0);
+  holderEl.innerHTML = `held by <strong>${escapeHtml(holderName)}</strong>`;
+  valueEl.textContent = fmt(mv.appleSlices ?? 0);
 }
 
 function variantTags(mv) {

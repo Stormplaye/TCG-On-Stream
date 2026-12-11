@@ -11,7 +11,7 @@ process.env.PACK_SIZE = '5';
 process.env.LEADERBOARD_RANK_BY = 'totalAppleSlices';
 
 const inventory = await import('../src/inventory.js');
-const { getLeaderboard, buildLeaderboard } = await import('../src/leaderboard.js');
+const { getLeaderboard, buildLeaderboard, CARD_OF_THE_WEEK_WINDOW_MS } = await import('../src/leaderboard.js');
 
 function commonCard(id) {
   return { id, name: id, rarity: 'common', appleSlices: 1 };
@@ -154,14 +154,160 @@ test('mostValuableCard: variant multipliers + appleSlices recompute', () => {
   assert.equal(mv.holder.userId, 'b');
 });
 
-test('mostValuableCard: deterministic tie-breaks (value -> earliest acquiredAt -> key)', () => {
-  const mk = (key, acquiredAt, userId) => ({ userId, owned: [{ id: key, name: key, rarity: 'rare', appleSlices: 8, baseAppleSlices: 8, key, acquiredAt, count: 1 }] });
-  // equal value; earliest acquiredAt wins regardless of user order
-  let mv = buildLeaderboard([mk('c999', '2026-01-02T00:00:00Z', 'a'), mk('c001', '2026-01-01T00:00:00Z', 'b')], {}).mostValuableCard;
-  assert.equal(mv.key, 'c001');
-  // equal value + equal acquiredAt; lowest key wins
+test('mostValuableCard: deterministic tie-breaks (value -> most recent pull -> key)', () => {
+  const mk = (key, lastPulledAt, userId) => ({ userId, owned: [{ id: key, name: key, rarity: 'rare', appleSlices: 8, baseAppleSlices: 8, key, lastPulledAt, count: 1 }] });
+  // equal value; most recently pulled wins regardless of user order
+  let mv = buildLeaderboard([mk('c001', '2026-01-01T00:00:00Z', 'a'), mk('c999', '2026-01-02T00:00:00Z', 'b')], {}).mostValuableCard;
+  assert.equal(mv.key, 'c999');
+  // equal value + equal lastPulledAt; lowest key wins
   mv = buildLeaderboard([mk('c999', '2026-01-01T00:00:00Z', 'a'), mk('c001', '2026-01-01T00:00:00Z', 'b')], {}).mostValuableCard;
   assert.equal(mv.key, 'c001');
+});
+
+// ---------- leaderboard-wide recency tie-breaks ----------
+
+test('every leaderboard ranking breaks primary ties in favor of the most recent pull', () => {
+  for (const rankBy of ['totalAppleSlices', 'uniqueCards', 'packsOpened']) {
+    const mk = (userId, lastPackAt, uniqueCards = 1) => ({
+      userId,
+      name: userId,
+      packsOpened: 1,
+      cardsOpened: 1,
+      totalAppleSlices: 1,
+      uniqueCards,
+      lastPackAt,
+    });
+    const lb = buildLeaderboard([
+      mk('old', '2026-12-01T00:00:00Z', 1),
+      mk('new', '2026-12-02T00:00:00Z', 1),
+    ], { rankBy, now: '2026-12-03T00:00:00Z' });
+    assert.equal(lb.leader.userId, 'new', rankBy);
+  }
+});
+
+test('recency comes before secondary tie-breaks when the primary score is tied', () => {
+  const lb = buildLeaderboard([
+    { userId: 'old', name: 'old', packsOpened: 9, cardsOpened: 9, totalAppleSlices: 1, uniqueCards: 9, lastPackAt: '2026-12-01T00:00:00Z' },
+    { userId: 'new', name: 'new', packsOpened: 1, cardsOpened: 1, totalAppleSlices: 1, uniqueCards: 1, lastPackAt: '2026-12-02T00:00:00Z' },
+  ], { rankBy: 'totalAppleSlices' });
+  assert.equal(lb.leader.userId, 'new');
+});
+
+test('recency falls back to lastAcquiredAt / acquiredAt on legacy inventory', () => {
+  const mk = (userId, acquiredAt, lastAcquiredAt = null) => ({
+    userId,
+    owned: [{ id: userId, name: userId, rarity: 'common', baseAppleSlices: 1, key: userId, acquiredAt, lastAcquiredAt, count: 1 }],
+  });
+  const lb = buildLeaderboard([mk('old', '2026-12-01T00:00:00Z'), mk('new', '2026-12-02T00:00:00Z')], {});
+  assert.equal(lb.mostValuableCard.holder.userId, 'new');
+});
+
+// ---------- card of the week ----------
+
+const WEEK_NOW = Date.parse('2026-12-11T12:00:00.000Z');
+const WEEK_NOW_ISO = new Date(WEEK_NOW).toISOString();
+function weekCard(key, lastPulledAt, baseAppleSlices = 1, userId = 'a') {
+  return {
+    id: key,
+    name: key,
+    rarity: 'common',
+    baseAppleSlices,
+    appleSlices: baseAppleSlices,
+    key,
+    count: 1,
+    lastPulledAt,
+    userId,
+  };
+}
+function weekUser(userId, owned) {
+  return { userId, name: userId, userName: userId, owned, packsOpened: owned.length, cardsOpened: owned.length, totalAppleSlices: 1 };
+}
+function cardOfTheWeek(users, now = WEEK_NOW) {
+  return buildLeaderboard(users, { now }).cardOfTheWeek;
+}
+
+test('cardOfTheWeek: null when no card was pulled in the last seven days', () => {
+  assert.equal(cardOfTheWeek([]), null);
+  assert.equal(cardOfTheWeek([weekUser('a', [])]), null);
+  assert.equal(cardOfTheWeek([weekUser('a', [weekCard('old', new Date(WEEK_NOW - CARD_OF_THE_WEEK_WINDOW_MS - 1).toISOString(), 100)])]), null);
+  assert.equal(cardOfTheWeek([weekUser('a', [weekCard('expired', '2026-12-01T00:00:00Z', 100)])]), null);
+});
+
+test('cardOfTheWeek: picks highest per-copy value pulled within seven days across ALL viewers', () => {
+  const users = [
+    weekUser('a', [
+      weekCard('expired-secret', new Date(WEEK_NOW - CARD_OF_THE_WEEK_WINDOW_MS - 1).toISOString(), 168, 'a'),
+      weekCard('recent-rare', new Date(WEEK_NOW - 60_000).toISOString(), 8, 'a'),
+    ]),
+    weekUser('b', [weekCard('recent-legendary', new Date(WEEK_NOW - 120_000).toISOString(), 74, 'b')]),
+  ];
+  const cw = cardOfTheWeek(users);
+  assert.equal(cw.id, 'recent-legendary');
+  assert.equal(cw.holder.userId, 'b');
+  assert.equal(cw.appleSlices, 74);
+});
+
+test('cardOfTheWeek: seven-day boundary is inclusive; count<1 and future pulls are excluded', () => {
+  assert.equal(cardOfTheWeek([weekUser('a', [weekCard('boundary', new Date(WEEK_NOW - CARD_OF_THE_WEEK_WINDOW_MS).toISOString(), 100)])]).id, 'boundary');
+  const excluded = [weekUser('a', [
+    { ...weekCard('unowned', WEEK_NOW_ISO, 100), count: 0 },
+    weekCard('future', new Date(WEEK_NOW + 1).toISOString(), 200),
+    weekCard('current', WEEK_NOW_ISO, 1),
+  ])];
+  assert.equal(cardOfTheWeek(excluded).id, 'current');
+});
+
+test('cardOfTheWeek: value is per copy, not count-weighted; ties favor recency then key', () => {
+  const oldCopy = weekCard('old', new Date(WEEK_NOW - 120_000).toISOString(), 8, 'a');
+  const newCopy = weekCard('new', new Date(WEEK_NOW - 60_000).toISOString(), 8, 'b');
+  let cw = cardOfTheWeek([weekUser('a', [{ ...oldCopy, count: 9999 }]), weekUser('b', [newCopy])]);
+  assert.equal(cw.id, 'new');
+
+  cw = cardOfTheWeek([weekUser('a', [weekCard('c999', WEEK_NOW_ISO, 8, 'a')]), weekUser('b', [weekCard('c001', WEEK_NOW_ISO, 8, 'b')])]);
+  assert.equal(cw.key, 'c001');
+});
+
+test('cardOfTheWeek: variant value is recomputed; lastPulledAt is preferred over acquisition timestamps', () => {
+  const card = {
+    ...weekCard('c001', new Date(WEEK_NOW - CARD_OF_THE_WEEK_WINDOW_MS - 1).toISOString(), 1),
+    acquiredAt: WEEK_NOW_ISO,
+    lastAcquiredAt: WEEK_NOW_ISO,
+    variants: ['foil', 'ghost', 'misprint', 'glitch'],
+    key: 'c001:foil+ghost+misprint+glitch',
+  };
+  const cw = cardOfTheWeek([weekUser('a', [card])]);
+  assert.equal(cw, null); // explicit lastPulledAt outside window wins over newer acquisition fields
+
+  const variantCard = { ...card, lastPulledAt: new Date(WEEK_NOW - 1000).toISOString() };
+  const variantCw = cardOfTheWeek([weekUser('a', [variantCard])]);
+  assert.equal(variantCw.appleSlices, 320000); // common base 1 × 2 × 8 × 200 × 100
+});
+
+test('cardOfTheWeek: legacy inventory can fall back to lastAcquiredAt or acquiredAt', () => {
+  const card = weekCard('legacy', null, 74);
+  delete card.lastPulledAt;
+  card.acquiredAt = new Date(WEEK_NOW - 1000).toISOString();
+  card.lastAcquiredAt = new Date(WEEK_NOW - 500).toISOString();
+  assert.equal(cardOfTheWeek([weekUser('a', [card])]).id, 'legacy');
+
+  const onlyAcquired = weekCard('acquired', null, 74);
+  delete onlyAcquired.lastPulledAt;
+  onlyAcquired.acquiredAt = new Date(WEEK_NOW - 1000).toISOString();
+  onlyAcquired.lastAcquiredAt = null;
+  assert.equal(cardOfTheWeek([weekUser('a', [onlyAcquired])]).id, 'acquired');
+});
+
+test('cardOfTheWeek: grantCards marks pack pulls and leaderboard recomputes when another pack is opened', () => {
+  inventory.grantCards('week-user', 'week-user', [commonCard('week-common')], 'Week User', { packs: 1 });
+  const before = getLeaderboard({ now: new Date() });
+
+  inventory.grantCards('week-user', 'week-user', [
+    { ...commonCard('week-secret'), rarity: 'secret', appleSlices: 168, baseAppleSlices: 168 },
+  ], 'Week User', { packs: 1 });
+  const after = getLeaderboard({ now: new Date() });
+  assert.notEqual(after.cardOfTheWeek?.id, before.cardOfTheWeek?.id);
+  assert.equal(after.cardOfTheWeek?.id, 'week-secret');
+  assert.equal(after.cardOfTheWeek?.holder.userId, 'week-user');
 });
 
 test.after(() => rmSync(scratch, { recursive: true, force: true }));

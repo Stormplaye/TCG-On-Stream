@@ -2,6 +2,7 @@ import { getAllInventories } from './inventory.js';
 import { leaderboardConfig } from './config.js';
 import { appleSlicesForCard } from './cards/value.js';
 import { cardKey } from './cards/variants.js';
+import { cardRecencyMs, compareRecencyDesc, recencyAt, recencyMs } from './recency.js';
 
 // "Top Collection" leaderboard.
 // The top collector is ranked by total collection value in apple slices (default),
@@ -10,6 +11,7 @@ import { cardKey } from './cards/variants.js';
 // after every pack opened, whether or not the leader changed.
 
 const RANK_BY_OPTIONS = ['totalAppleSlices', 'uniqueCards', 'packsOpened'];
+export const CARD_OF_THE_WEEK_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function getLeaderboard(opts = {}) {
   return buildLeaderboard(getAllInventories(), opts);
@@ -22,6 +24,9 @@ export function getLeaderboard(opts = {}) {
 export function buildLeaderboard(users, opts = {}) {
   const cfg = { ...leaderboardConfig, ...opts };
   const rankBy = RANK_BY_OPTIONS.includes(cfg.rankBy) ? cfg.rankBy : 'totalAppleSlices';
+  const generatedAtDate = opts.now == null ? new Date() : new Date(opts.now);
+  const now = Number.isFinite(generatedAtDate.getTime()) ? generatedAtDate : new Date();
+  const nowMs = now.getTime();
 
   const rankedUsers = (users ?? [])
     .map(toLeaderboardEntry)
@@ -36,19 +41,21 @@ export function buildLeaderboard(users, opts = {}) {
   return {
     title: cfg.title,
     rankBy,
-    generatedAt: new Date().toISOString(),
+    generatedAt: now.toISOString(),
     userCount: ranked.length,
     leader,
     users: limited,
     // Separate section: most valuable single card across the whole chat; NOT necessarily the top collector.
     // Scans ALL users' owned (incl. those excluded from the ranked list); null when nobody owns any card.
     mostValuableCard: findMostValuableCard(users ?? []),
+    // Best per-copy value pulled in the rolling seven days; recomputed when leaderboard updates, not on a timer.
+    cardOfTheWeek: findCardOfTheWeek(users ?? [], nowMs),
   };
 }
 
 // Scan every owned card copy across every viewer; pick the single highest per-copy apple-slice value.
 // NOT count-weighted (a duplicate doesn't make a card "more valuable"). Deterministic tie-breaks:
-// value desc -> earliest acquiredAt -> cardKey -> holder userId. Skips count<1 entries.
+// value desc -> most recent pull -> cardKey -> holder userId. Skips count<1 entries.
 function findMostValuableCard(users) {
   let best = null;
   for (const user of users ?? []) {
@@ -70,13 +77,41 @@ function findMostValuableCard(users) {
   return best;
 }
 
+// Highest per-copy value pulled in the last seven days; ties favor the most recent pull.
+// Per-key `lastPulledAt` tracks pack pulls; legacy inventory falls back to acquisition timestamps.
+function findCardOfTheWeek(users, nowMs) {
+  const cutoffMs = nowMs - CARD_OF_THE_WEEK_WINDOW_MS;
+  let best = null;
+
+  for (const user of users ?? []) {
+    const holder = {
+      userId: user.userId ?? null,
+      name: user.userName || user.userLogin || (user.userId != null ? String(user.userId) : 'Unknown'),
+      userName: user.userName ?? null,
+      userLogin: user.userLogin ?? null,
+    };
+    for (const card of user.owned ?? []) {
+      if (!card) continue;
+      if (Number.isFinite(card.count) && card.count < 1) continue;
+      const pulledAtMs = recencyMs(recencyAt(card));
+      if (pulledAtMs === -Infinity || pulledAtMs < cutoffMs || pulledAtMs > nowMs) continue;
+
+      const value = appleSlicesForCard(card);
+      const key = card.key ?? cardKey(card);
+      const candidate = { ...card, appleSlices: value, key, holder };
+      if (isMoreValuable(candidate, best)) best = candidate;
+    }
+  }
+  return best;
+}
+
 function isMoreValuable(a, b) {
   if (!b) return true;
   if (a.appleSlices !== b.appleSlices) return a.appleSlices > b.appleSlices;
-  // tie: earliest acquiredAt first ('' sorts before a timestamp, matching per-user mostValuableCard)
-  const at = String(a.acquiredAt ?? '');
-  const bt = String(b.acquiredAt ?? '');
-  if (at !== bt) return at.localeCompare(bt) < 0;
+  // tie: most recently pulled first
+  const at = cardRecencyMs(a);
+  const bt = cardRecencyMs(b);
+  if (at !== bt) return at > bt;
   // then stable key, then holder id
   const ka = String(a.key ?? '');
   const kb = String(b.key ?? '');
@@ -100,13 +135,35 @@ function toLeaderboardEntry(user) {
     appleSlices: nonNegInt(user.totalAppleSlices), // alias
     collectionValueAppleSlices: nonNegInt(user.totalAppleSlices), // alias
     cardsOpened: nonNegInt(user.cardsOpened),
+    lastPackAt: userRecencyAt(user) || null,
   };
+}
+
+function userRecencyAt(user) {
+  if (recencyMs(user?.lastPackAt) !== -Infinity) return user.lastPackAt;
+
+  let latestAt = '';
+  let latestMs = -Infinity;
+  for (const card of user?.owned ?? []) {
+    const at = recencyAt(card);
+    const atMs = recencyMs(at);
+    if (atMs > latestMs) {
+      latestAt = at;
+      latestMs = atMs;
+    }
+  }
+  return latestAt;
 }
 
 function compareEntries(a, b, rankBy) {
   // Primary metric (default total apple slices = collection value), then deterministic tie-breaks.
   const primary = (b[rankBy] ?? 0) - (a[rankBy] ?? 0);
   if (primary !== 0) return primary;
+
+  // Any primary-score tie: most recently pulled first.
+  const recencyOrder = compareRecencyDesc(userRecencyAt(a), userRecencyAt(b));
+  if (recencyOrder !== 0) return recencyOrder;
+
   if (rankBy !== 'totalAppleSlices' && b.totalAppleSlices !== a.totalAppleSlices) return b.totalAppleSlices - a.totalAppleSlices;
   if (rankBy !== 'uniqueCards' && b.uniqueCards !== a.uniqueCards) return b.uniqueCards - a.uniqueCards;
   if (rankBy !== 'packsOpened' && b.packsOpened !== a.packsOpened) return b.packsOpened - a.packsOpened;

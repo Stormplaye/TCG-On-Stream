@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import { paths, packConfig } from './config.js';
 import { appleSlicesForCard, appleSlicesBaseForCard } from './cards/value.js';
 import { cardKey, isFoil, isGhost, isMisprint, isGlitch, normalizeCardKey, variantKey, variantsOf } from './cards/variants.js';
+import { cardRecencyMs } from './recency.js';
 
 function load() {
   if (!existsSync(paths.inventoryFile)) return { users: {} };
@@ -45,6 +46,7 @@ export function grantCards(userId, userLogin, cards, userName = null, opts = {})
     baseAppleSlices: appleSlicesBaseForCard(card), // ...and pre-variant base; recompute stays idempotent
     acquiredAt, // recompute() keeps earliest acquiredAt; lastAcquiredAt updated on re-acquire
     lastAcquiredAt: acquiredAt,
+    lastPulledAt: acquiredAt, // most recent pack acquisition for this key; trades don't alter it
   }));
 
   const packsOpenedBefore = packsOpenedOf(user);
@@ -53,6 +55,7 @@ export function grantCards(userId, userLogin, cards, userName = null, opts = {})
   // Append raw incoming copies, then recompute compacts. Existing `count` is merged.
   user.owned = [...(user.owned ?? []), ...incoming];
   user.packsOpened = packsOpenedBefore + packsGranted;
+  if (packsGranted > 0) user.lastPackAt = acquiredAt;
   if (userName) user.userName = userName;
   recompute(user);
 
@@ -239,6 +242,7 @@ function recompute(user) {
     const count = positiveInt(card.count ?? card.quantity ?? 1, 1);
     const acquiredAt = card.acquiredAt ?? card.firstAcquiredAt ?? card.firstOpenedAt ?? null;
     const lastAcquiredAt = card.lastAcquiredAt ?? card.lastOpenedAt ?? acquiredAt;
+    const lastPulledAt = card.lastPulledAt ?? null;
 
     if (!groups.has(key)) {
       groups.set(key, {
@@ -261,6 +265,7 @@ function recompute(user) {
         count: 0,
         acquiredAt,
         lastAcquiredAt,
+        lastPulledAt,
         // Full original fields preserved for forward compatibility, minus counting fields.
         ...stripCounting(card),
       });
@@ -278,6 +283,7 @@ function recompute(user) {
     g.baseAppleSlices = appleSlicesBaseForCard(card);
     g.acquiredAt = earliest(g.acquiredAt, acquiredAt);
     g.lastAcquiredAt = latest(g.lastAcquiredAt, lastAcquiredAt);
+    g.lastPulledAt = latest(g.lastPulledAt, lastPulledAt);
   }
 
   const owned = [...groups.values()]
@@ -324,10 +330,19 @@ function recompute(user) {
       lastAcquiredAt: card.lastAcquiredAt,
       card, // alias to compact owned instance
     };
-    if (!mostValuableCard || value > appleSlicesForCard(mostValuableCard) ||
-        (value === appleSlicesForCard(mostValuableCard) &&
-          String(card.acquiredAt ?? '').localeCompare(String(mostValuableCard.acquiredAt ?? '')) < 0)) {
+    if (!mostValuableCard) {
       mostValuableCard = { ...card, appleSlices: value };
+    } else {
+      const currentValue = appleSlicesForCard(mostValuableCard);
+      const cardAt = cardRecencyMs(card);
+      const currentAt = cardRecencyMs(mostValuableCard);
+      const keyOrder = String(card.key ?? '').localeCompare(String(mostValuableCard.key ?? ''));
+      if (
+        value > currentValue ||
+        (value === currentValue && (cardAt > currentAt || (cardAt === currentAt && keyOrder < 0)))
+      ) {
+        mostValuableCard = { ...card, appleSlices: value };
+      }
     }
   }
 
@@ -416,6 +431,7 @@ function minimalOwned(card) {
   // `lastAcquiredAt` omitted when identical to `acquiredAt`; recompute() restores it.
   if (lastAcquiredAt != null && lastAcquiredAt !== acquiredAt) out.lastAcquiredAt = lastAcquiredAt;
   if (Array.isArray(out.variants) && out.variants.length === 0) delete out.variants; // recompute restores []
+  if (out.lastPulledAt == null) delete out.lastPulledAt; // recompute restores absent fallback
   // `baseCardId` is re-derived from `id`; persist only when it genuinely differs (lossless).
   const baseCardId = card?.baseCardId;
   if (baseCardId != null && baseCardId !== card?.id) out.baseCardId = baseCardId;
@@ -486,6 +502,7 @@ function stripCounting(card) {
     lastOpenedAt,
     firstAcquiredAt,
     lastAcquiredAt,
+    lastPulledAt,
     ...rest
   } = card;
   return rest;

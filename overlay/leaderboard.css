@@ -48,15 +48,6 @@ body {
   margin-bottom: 4px;
 }
 
-.lb-rank {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  color: rgba(245, 243, 255, 0.55);
-  text-transform: uppercase;
-  margin-bottom: 6px;
-}
-
 .lb-name {
   font-size: 26px;
   font-weight: 800;
@@ -103,7 +94,7 @@ body {
   color: rgba(245, 243, 255, 0.6);
 }
 
-/* Separate section: most valuable single card across the whole chat. */
+/* Separate per-card leaderboard sections. */
 .lb-section {
   margin-top: 14px;
   padding-top: 12px;
@@ -151,11 +142,11 @@ body {
 
 .lb-section-empty { display: none; margin-top: 6px; font-size: 12px; color: rgba(245, 243, 255, 0.55); }
 
-.lb-top-card.empty .lb-card-name,
-.lb-top-card.empty .lb-card-meta,
-.lb-top-card.empty .lb-card-holder,
-.lb-top-card.empty .lb-card-value { display: none; }
-.lb-top-card.empty .lb-section-empty { display: block; }
+.lb-card-section.empty .lb-card-name,
+.lb-card-section.empty .lb-card-meta,
+.lb-card-section.empty .lb-card-holder,
+.lb-card-section.empty .lb-card-value { display: none; }
+.lb-card-section.empty .lb-section-empty { display: block; }
 
 .lb-empty {
   display: none;
@@ -165,7 +156,6 @@ body {
 }
 
 .leaderboard.empty .lb-stats,
-.leaderboard.empty .lb-rank,
 .leaderboard.empty .lb-name {
   display: none;
 }
